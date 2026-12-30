@@ -8,7 +8,9 @@ import type { QuoteSnapshot } from "@/lib/market/types";
 import { importCsv, type ImportResult } from "@/lib/portfolio/importCsv";
 import { PORTFOLIO_KINDS, type PortfolioKind } from "@/lib/portfolio/types";
 import { usePortfolios } from "./Portfolios";
-import { ErrorText } from "./ui";
+import { Working } from "./Icon";
+import { KIND_LABEL } from "./PortfolioForm";
+import { ErrorText, Select } from "./ui";
 
 type Props = {
   /** Import into this portfolio; omit to create a new one. */
@@ -88,37 +90,35 @@ export function ImportCsv({ portfolioId, onDone, onCancel }: Props) {
 
   return (
     <div className="card stack">
-      <div className="spread">
-        <div className="label" style={{ color: "var(--fg)" }}>Import from CSV</div>
-        <button className="btn-text" onClick={onCancel}>Cancel</button>
+      <div>
+        <h2 className="card-title">Import from CSV</h2>
+        <p className="measure" style={{ marginTop: 4 }}>
+          In Yahoo Finance, open a portfolio and choose <strong>Export</strong> to download <span className="code">quotes.csv</span>. Broker files with symbol, quantity, cost and date columns work too.
+        </p>
       </div>
-      <p className="serif muted" style={{ margin: 0, fontSize: 17, maxWidth: "64ch" }}>
-        In Yahoo Finance, open a portfolio and choose <strong>Export</strong> to download <span className="mono" style={{ fontSize: 14 }}>quotes.csv</span>. Broker files with symbol, quantity, cost and date columns work too.
-      </p>
       <label className="field" style={{ maxWidth: 420 }}>
-        <span className="label">CSV file</span>
+        <span className="field-label">CSV file</span>
         <input className="input" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} disabled={busy !== null} />
       </label>
-      {busy === "reading" && <div className="notice">Reading and checking prices<span className="caret" aria-hidden="true" /></div>}
+      {busy === "reading" && <div role="status"><Working>Reading and checking prices</Working></div>}
 
       {result && (
         <>
-          <div className="mono" style={{ fontSize: 13 }}>
-            {result.holdings.length} lot{result.holdings.length === 1 ? "" : "s"} across {symbolCount} symbol{symbolCount === 1 ? "" : "s"}
-            <span className="faint"> · {result.format === "yahoo" ? "Yahoo Finance export" : "generic CSV"}</span>
-            {result.skipped.length > 0 && <span className="faint"> · {result.skipped.length} skipped</span>}
-          </div>
+          <p>
+            <span className="name">{result.holdings.length} lot{result.holdings.length === 1 ? "" : "s"} across {symbolCount} symbol{symbolCount === 1 ? "" : "s"}</span>{" "}
+            <span className="cap">from a {result.format === "yahoo" ? "Yahoo Finance export" : "generic CSV"}{result.skipped.length > 0 && `, ${result.skipped.length} skipped`}</span>
+          </p>
 
           {result.holdings.length > 0 && (
             <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto" }}>
-              <table className="data">
+              <table className="data pin">
                 <thead>
                   <tr>
                     <th scope="col">Symbol</th>
                     <th scope="col">Shares</th>
                     <th scope="col">Cost / share</th>
                     <th scope="col">Bought</th>
-                    <th scope="col">Note</th>
+                    <th scope="col" className="left">Note</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -128,21 +128,21 @@ export function ImportCsv({ portfolioId, onDone, onCancel }: Props) {
                       <td>{shares(h.shares)}</td>
                       <td>{h.cost_basis ? usd(h.cost_basis) : "—"}</td>
                       <td>{h.bought_at ?? "—"}</td>
-                      <td style={{ textAlign: "left", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{h.note}</td>
+                      <td className="left subname">{h.note}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {result.holdings.length > PREVIEW_ROWS && <div className="notice" style={{ padding: 8 }}>…and {result.holdings.length - PREVIEW_ROWS} more</div>}
+              {result.holdings.length > PREVIEW_ROWS && <p className="cap" style={{ padding: 12 }}>And {result.holdings.length - PREVIEW_ROWS} more</p>}
             </div>
           )}
 
           {result.skipped.length > 0 && (
             <details>
-              <summary className="notice" style={{ cursor: "pointer" }}>Skipped rows ({result.skipped.length})</summary>
-              <ul className="mono" style={{ fontSize: 12, color: "var(--fg-2)", margin: "8px 0 0", paddingLeft: 20 }}>
+              <summary className="cap" style={{ cursor: "pointer" }}>Skipped rows ({result.skipped.length})</summary>
+              <ul className="cap mt-8">
                 {result.skipped.map((s, i) => (
-                  <li key={i}>{s.line ? `line ${s.line}: ` : ""}{s.symbol || "(blank)"} — {s.reason}</li>
+                  <li key={i}>{s.line ? `Line ${s.line}: ` : ""}{s.symbol || "(blank)"}, {s.reason}</li>
                 ))}
               </ul>
             </details>
@@ -150,26 +150,29 @@ export function ImportCsv({ portfolioId, onDone, onCancel }: Props) {
 
           {!portfolioId && result.holdings.length > 0 && (
             <div className="form-grid">
-              <label className="field" style={{ gridColumn: "span 2" }}>
-                <span className="label">New portfolio name</span>
+              <label className="field wide">
+                <span className="field-label">New portfolio name</span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
               </label>
               <label className="field">
-                <span className="label">Type</span>
-                <select className="input" value={kind} onChange={(e) => setKind(e.target.value as PortfolioKind)}>
-                  {PORTFOLIO_KINDS.filter((k) => k !== "paper").map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
+                <span className="field-label">Type</span>
+                <Select value={kind} onChange={(e) => setKind(e.target.value as PortfolioKind)}>
+                  {PORTFOLIO_KINDS.filter((k) => k !== "paper").map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                </Select>
               </label>
             </div>
           )}
 
-          <div className="row">
-            <button className="btn btn-primary" onClick={submit} disabled={busy !== null || result.holdings.length === 0}>
-              {busy === "importing" ? "Importing" : `Import ${result.holdings.length} lot${result.holdings.length === 1 ? "" : "s"}`}
-            </button>
-          </div>
         </>
       )}
+      <div className="row">
+        {result && (
+          <button className="btn btn-primary" onClick={submit} disabled={busy !== null || result.holdings.length === 0}>
+            {busy === "importing" ? "Importing" : `Import ${result.holdings.length} lot${result.holdings.length === 1 ? "" : "s"}`}
+          </button>
+        )}
+        <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
+      </div>
       <ErrorText error={error} />
     </div>
   );

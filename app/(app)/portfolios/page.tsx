@@ -6,9 +6,10 @@ import { useMemo, useState } from "react";
 import { useLivePrices } from "@/components/LivePrices";
 import { ImportCsv } from "@/components/ImportCsv";
 import { PageGate } from "@/components/PageGate";
-import { PortfolioForm } from "@/components/PortfolioForm";
+import { KIND_LABEL, PortfolioForm } from "@/components/PortfolioForm";
 import { usePortfolios } from "@/components/Portfolios";
-import { Change, ErrorText, Tile } from "@/components/ui";
+import { Reveal, Roll } from "@/components/motion";
+import { Change, ErrorText, Stat } from "@/components/ui";
 import { createPortfolio } from "@/lib/client/portfolios";
 import { aggregatePositions, portfolioTotals, uniqueSymbols } from "@/lib/portfolio/math";
 import { pct, signedUsd, tone, usd } from "@/lib/format";
@@ -43,83 +44,93 @@ export default function PortfoliosPage() {
   ];
 
   return (
-    <PageGate title="portfolios" steps={steps}>
-      <div className="label">All portfolios</div>
-      <div className="hero-value" style={{ marginTop: 8 }}>{usd(value)}</div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <Change amount={day} percent={value - day > 0 ? day / (value - day) : null} />
-        <span className="faint mono" style={{ fontSize: 12 }}>today</span>
+    <PageGate title="portfolios" steps={steps} shape="figures">
+      <div className="page-head">
+        <h1 className="title">Portfolios</h1>
+        {portfolios.length > 0 && !creating && !importing && (
+          <div className="row">
+            <button className="btn btn-secondary" onClick={() => setImporting(true)}>Import CSV</button>
+            <button className="btn btn-primary" onClick={() => setCreating(true)}>New portfolio</button>
+          </div>
+        )}
       </div>
+      <ErrorText error={error} />
 
-      <div className="grid-cells cols-4" style={{ marginTop: 32 }}>
-        <Tile label="Total gain" value={<span className={tone(gain)}>{signedUsd(gain)}</span>} sub={pct(basis > 0 ? gain / basis : null)} subTone={tone(gain)} />
-        <Tile label="Portfolios" value={portfolios.length} />
-        <Tile label="Positions" value={money.reduce((s, r) => s + r.positions.filter((x) => x.shares > 0).length, 0)} />
-        <Tile label="Watching" value={uniqueSymbols(portfolios).length} sub="symbols" />
-      </div>
-
-      <section className="section">
-        <div className="spread">
-          <h2 className="display">Portfolios</h2>
-          {!creating && !importing && (
-            <div className="row">
-              <button className="btn btn-ghost" onClick={() => setImporting(true)}>Import CSV</button>
-              {portfolios.length > 0 && <button className="btn btn-primary" onClick={() => setCreating(true)}>New portfolio</button>}
-            </div>
-          )}
+      <Reveal open={creating}>
+        <div className="mt-24">
+          <PortfolioForm
+            submitLabel="Create"
+            onCancel={() => setCreating(false)}
+            onSubmit={async (values) => {
+              const id = await mutate(() => createPortfolio(values));
+              setCreating(false);
+              router.push(`/p/${id}`);
+            }}
+          />
         </div>
-        <ErrorText error={error} />
-        {importing && (
-          <div style={{ marginBottom: 24 }}>
-            <ImportCsv onCancel={() => setImporting(false)} onDone={(id) => { setImporting(false); router.push(`/p/${id}`); }} />
+      </Reveal>
+      <Reveal open={importing}>
+        <div className="mt-24">
+          <ImportCsv onCancel={() => setImporting(false)} onDone={(id) => { setImporting(false); router.push(`/p/${id}`); }} />
+        </div>
+      </Reveal>
+
+      {portfolios.length === 0 && !creating && !importing && (
+        <div className="empty">
+          <p>Track what you own, follow a watchlist, or test a what-if basket with paper money. You can also bring your portfolios over from Yahoo Finance.</p>
+          <div className="row">
+            <button className="btn btn-primary" onClick={() => setCreating(true)}>New portfolio</button>
+            <button className="btn btn-secondary" onClick={() => setImporting(true)}>Import CSV</button>
           </div>
-        )}
-        {(creating || portfolios.length === 0) && !importing ? (
-          <div className="stack">
-            {portfolios.length === 0 && !creating && (
-              <div className="empty">
-                <p>Start with a portfolio. Track what you own, follow a watchlist, or test a what-if basket with paper money. Or bring your portfolios over from Yahoo Finance with Import CSV.</p>
-                <div className="row">
-                  <button className="btn btn-primary" onClick={() => setCreating(true)}>New portfolio</button>
-                  <button className="btn btn-ghost" onClick={() => setImporting(true)}>Import CSV</button>
-                </div>
-              </div>
-            )}
-            {creating && (
-              <PortfolioForm
-                submitLabel="Create"
-                onCancel={() => setCreating(false)}
-                onSubmit={async (values) => {
-                  const id = await mutate(() => createPortfolio(values));
-                  setCreating(false);
-                  router.push(`/p/${id}`);
-                }}
-              />
-            )}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <div className="figures mt-32">
+            <Stat
+              lead
+              label="All portfolios"
+              value={<Roll text={usd(value)} />}
+              sub={<><Change amount={day} percent={value - day > 0 ? day / (value - day) : null} /> today</>}
+            />
+            <Stat label="Total gain" value={signedUsd(gain)} valueTone={tone(gain)} sub={pct(basis > 0 ? gain / basis : null)} />
+            <Stat label="Positions" value={money.reduce((s, r) => s + r.positions.filter((x) => x.shares > 0).length, 0)} sub={`In ${money.length} portfolio${money.length === 1 ? "" : "s"}`} />
+            <Stat label="Symbols" value={allSymbols.length} sub="Held or followed" />
           </div>
-        ) : null}
-        {rows.length > 0 && (
-          <div style={{ borderTop: "1px solid var(--border)", marginTop: creating ? 24 : 0 }}>
-            <div className="list-row label" style={{ paddingTop: 12, paddingBottom: 12 }}>
-              <span>Name</span>
-              <span className="r">Value</span>
-              <span className="r hide-sm">Today</span>
-              <span className="r hide-sm">Total gain</span>
-            </div>
-            {rows.map(({ p, positions, totals }) => (
-              <Link key={p.id} href={`/p/${p.id}`} className="list-row">
-                <span>
-                  <span style={{ fontWeight: 500 }}>{p.name}</span>{" "}
-                  <span className="label" style={{ marginLeft: 8 }}>{p.kind} · {positions.length}</span>
-                </span>
-                <span className="r num">{p.kind === "watchlist" ? "—" : usd(totals.marketValue + totals.cash)}</span>
-                <span className="r hide-sm"><Change percent={totals.dayChangePct} /></span>
-                <span className="r hide-sm">{p.kind === "watchlist" ? <span className="faint">—</span> : <Change amount={totals.totalGain} />}</span>
-              </Link>
-            ))}
+
+          <div className="table-wrap mt-32">
+            <table className="data reflow unsorted">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Positions</th>
+                  <th scope="col">Today</th>
+                  <th scope="col">Total gain</th>
+                  <th scope="col">Value</th>
+                </tr>
+              </thead>
+              <tbody className="cascade">
+                {rows.map(({ p, positions, totals }) => {
+                  const watch = p.kind === "watchlist";
+                  return (
+                    <tr key={p.id} className="linked">
+                      <td className="lead-name">
+                        <Link href={`/p/${p.id}`} className="name">{p.name}</Link>
+                        <div className="cap">{p.link ? p.link.institution : KIND_LABEL[p.kind]}</div>
+                      </td>
+                      <td data-label="Positions">{positions.length}</td>
+                      <td data-label="Today"><Change percent={totals.dayChangePct} /></td>
+                      <td data-label="Total gain">{watch ? "—" : <Change amount={totals.totalGain} />}</td>
+                      <td className="lead-figure">{watch ? "—" : usd(totals.marketValue + totals.cash)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        )}
-      </section>
+        </>
+      )}
     </PageGate>
   );
 }

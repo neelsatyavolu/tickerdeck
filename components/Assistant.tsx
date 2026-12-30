@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ProposalCard } from "./dashboard/ProposalCard";
+import { Icon, Mark, Working } from "./Icon";
+import { Select } from "./ui";
 import { fitImages, MAX_IMAGES_PER_MESSAGE } from "@/lib/ai/images";
 import { EFFORT_LABEL } from "@/lib/ai/options";
 import type { Source } from "@/lib/ai/sse";
@@ -80,7 +82,7 @@ const MD_COMPONENTS = {
     if (!link.host) return <a href={link.href}>{children}</a>;
     return (
       <a href={link.href} target="_blank" rel="noopener noreferrer nofollow">
-        {children} <span className="faint mono" style={{ fontSize: 11 }}>({link.host})</span>
+        {children} <span className="cap">({link.host})</span>
       </a>
     );
   },
@@ -96,7 +98,7 @@ function Reply({ text, dashboardId }: { text: string; dashboardId?: string }) {
     <>
       {prose && <Markdown text={prose} />}
       {proposals.map((p, i) => <ProposalCard key={i} proposal={p} defaultDashboardId={dashboardId} />)}
-      {!complete && <div className="notice">Drafting dashboard changes<span className="caret" aria-hidden="true" /></div>}
+      {!complete && <Working>Drafting dashboard changes</Working>}
     </>
   );
 }
@@ -110,12 +112,12 @@ function Sources({ items }: { items: Source[] }) {
   if (links.length === 0) return null;
   return (
     <div className="assist-sources">
-      <div className="label">Sources</div>
+      <div className="cap">Sources</div>
       <ol>
         {links.map((l, i) => (
           <li key={i}>
             <a href={l.href} target="_blank" rel="noopener noreferrer nofollow">{l.title ?? l.host}</a>
-            {l.title && <span className="faint mono"> ({l.host})</span>}
+            {l.title && <span className="cap"> ({l.host})</span>}
           </li>
         ))}
       </ol>
@@ -302,13 +304,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     const el = body.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [messages, error, busy, activity]);
-  const modelLabel = [
-    models?.[provider]?.find((m) => m.id === modelPref[provider])?.label ?? `${PROVIDER_LABEL[provider]} default`,
-    EFFORT_LABEL[effort].toLowerCase(),
-    fast ? "fast" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const effortNote = `, ${EFFORT_LABEL[effort].toLowerCase()} effort${fast ? ", fast" : ""}`;
   // Fast mode was asked for but the backend answered at standard speed.
   const fastDeclined = fast && !busy && lastTier !== null && lastTier !== "priority";
   const suggestions = [
@@ -331,48 +327,43 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     <AssistantCtx.Provider value={value}>
       {children}
       {!open && (
-        <button className="btn btn-primary assist-launcher" onClick={() => setOpen(true)} aria-haspopup="dialog">
-          Ask AI{focus.symbol ? ` about ${focus.symbol}` : focus.portfolioId ? " about this portfolio" : focus.dashboardId ? " about this dashboard" : ""}
+        <button className="btn assist-launcher" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <Mark />Ask AI{focus.symbol ? ` about ${focus.symbol}` : focus.portfolioId ? " about this portfolio" : focus.dashboardId ? " about this dashboard" : ""}
         </button>
       )}
       <aside className="assist" data-open={open} data-expanded={expanded} role="dialog" aria-label="AI assistant" aria-hidden={!open}>
         <div className="assist-head">
-          <span className="assist-mark" aria-hidden="true" />
-          <span className="assist-title">Assistant</span>
-          {connected.length > 0 && <span className="assist-chip">{modelLabel}</span>}
-          <span style={{ flex: 1 }} />
-          {messages.length > 0 && <button className="btn-text" onClick={() => { stop(); setMessages([]); setError(null); }}>Clear</button>}
-          <button className="btn-text" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Shrink assistant" : "Expand assistant"} title={expanded ? "Shrink" : "Expand"}>{expanded ? "↙" : "↗"}</button>
-          <button className="btn-text" onClick={() => setOpen(false)} aria-label="Close assistant" title="Close" style={{ fontSize: 18, lineHeight: 1 }}>×</button>
+          <span className="card-title">Assistant</span>
+          {messages.length > 0 && <button className="btn btn-quiet sm" onClick={() => { stop(); setMessages([]); setError(null); }}>Clear</button>}
+          <button className="btn btn-icon assist-expand" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Shrink assistant" : "Expand assistant"} title={expanded ? "Shrink" : "Expand"}><Icon name={expanded ? "shrink" : "expand"} /></button>
+          <button className="btn btn-icon" onClick={() => setOpen(false)} aria-label="Close assistant" title="Close"><Icon name="close" /></button>
         </div>
         {connected.length > 0 && models && (
           <div className="assist-models">
-            <select className="input" value={`${provider}:${modelPref[provider] ?? ""}`} onChange={(e) => chooseModelKey(e.target.value)} aria-label="Model">
+            <Select value={`${provider}:${modelPref[provider] ?? ""}`} onChange={(e) => chooseModelKey(e.target.value)} aria-label="Model">
               {connected.map((p) => (
                 <optgroup key={p} label={PROVIDER_LABEL[p]}>
-                  <option value={`${p}:`}>{PROVIDER_LABEL[p]} default</option>
-                  {models[p].map((m) => <option key={m.id} value={`${p}:${m.id}`}>{m.label}</option>)}
+                  <option value={`${p}:`}>{PROVIDER_LABEL[p]} default{p === provider ? effortNote : ""}</option>
+                  {models[p].map((m) => <option key={m.id} value={`${p}:${m.id}`}>{m.label}{p === provider ? effortNote : ""}</option>)}
                 </optgroup>
               ))}
-            </select>
-            <span className="faint" style={{ fontSize: 13, whiteSpace: "nowrap" }}>Default: {PROVIDER_LABEL[provider]}</span>
+            </Select>
           </div>
         )}
         <div className="assist-body" ref={body} onScroll={onBodyScroll} aria-live="polite">
           {status && connected.length === 0 ? (
             <div className="stack">
-              <p className="assist-intro">Connect your ChatGPT or Grok subscription to ask about your portfolios, watchlist and dashboards.</p>
+              <p>Connect your ChatGPT or Grok subscription to ask about your portfolios, watchlist and dashboards.</p>
               <div><Link className="btn btn-primary" href="/settings" onClick={() => setOpen(false)}>Open settings</Link></div>
             </div>
           ) : messages.length === 0 ? (
             <div className="stack">
-              <p className="assist-intro">
-                I can see your <em>portfolios</em>, <em>watchlist</em>, <em>dashboards</em>, live prices, analyst data and recent news{focus.symbol ? `, focused on ${focus.symbol}` : focus.portfolioId ? ", focused on this portfolio" : focus.dashboardId ? ", focused on this dashboard" : ""}. I can also look up any ticker and <em>search the web</em>. Ask about performance, risk, forecasts, or ask me to build dashboard panels.
+              <p>
+                I can see your portfolios, watchlist, dashboards, live prices, analyst data and recent news{focus.symbol ? `, focused on ${focus.symbol}` : focus.portfolioId ? ", focused on this portfolio" : focus.dashboardId ? ", focused on this dashboard" : ""}. I can also look up any ticker and search the web. Ask about performance, risk, forecasts, or ask me to build dashboard panels.
               </p>
               <div className="assist-try">
-                <div className="label" style={{ color: "var(--fg)" }}>Try</div>
                 {suggestions.map((q) => (
-                  <button key={q} className="assist-suggestion" onClick={() => ask(q)}>“{q}”</button>
+                  <button key={q} className="assist-suggestion" onClick={() => ask(q)}>{q}</button>
                 ))}
               </div>
             </div>
@@ -391,19 +382,19 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
                 </div>
               ) : (
                 <div key={i} className="prose">
-                  {m.content ? <Reply text={m.content} dashboardId={focus.dashboardId} /> : !activity && <span className="caret" aria-label="Thinking" />}
-                  {busy && activity && i === messages.length - 1 && <div className="notice">{activity}<span className="caret" aria-hidden="true" /></div>}
+                  {m.content ? <Reply text={m.content} dashboardId={focus.dashboardId} /> : !activity && <Working>Thinking</Working>}
+                  {busy && activity && i === messages.length - 1 && <div><Working>{activity}</Working></div>}
                   {m.sources && <Sources items={m.sources} />}
                 </div>
               ),
             )
           )}
           {fastDeclined && messages.length > 0 && (
-            <div className="notice">Fast mode wasn&apos;t available for this answer; it ran at standard speed.</div>
+            <div className="cap">Fast mode wasn&apos;t available for this answer; it ran at standard speed.</div>
           )}
           {error && (
             <div className="error" role="alert">
-              {error} {/Reconnect|Connect/.test(error) && <Link href="/settings" style={{ textDecoration: "underline" }} onClick={() => setOpen(false)}>Settings</Link>}
+              {error} {/Reconnect|Connect/.test(error) && <Link href="/settings" className="link" onClick={() => setOpen(false)}>Settings</Link>}
             </div>
           )}
         </div>
@@ -456,14 +447,14 @@ function Composer({ busy, onSend, onStop, open }: { busy: boolean; onSend: (t: s
             <span key={i} className="assist-shot">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt={`Attached screenshot ${i + 1}`} />
-              <button type="button" onClick={() => setImages((prev) => prev.filter((_, n) => n !== i))} aria-label={`Remove screenshot ${i + 1}`}>×</button>
+              <button type="button" onClick={() => setImages((prev) => prev.filter((_, n) => n !== i))} aria-label={`Remove screenshot ${i + 1}`}><Icon name="close" /></button>
             </span>
           ))}
           {problem && <span className="error" role="alert">{problem}</span>}
         </div>
       )}
       <input ref={picker} type="file" accept="image/*" multiple hidden onChange={(e) => { attach(e.target.files); e.target.value = ""; }} />
-      <button type="button" className="btn btn-ghost" onClick={() => picker.current?.click()} aria-label="Attach a screenshot" title="Attach a screenshot, or paste or drop one here">+</button>
+      <button type="button" className="btn btn-icon" onClick={() => picker.current?.click()} aria-label="Attach a screenshot" title="Attach a screenshot, or paste or drop one here"><Icon name="image" /></button>
       <input
         ref={input}
         className="input"
@@ -474,7 +465,7 @@ function Composer({ busy, onSend, onStop, open }: { busy: boolean; onSend: (t: s
         aria-label="Message"
         title="Not financial advice. Answers use your subscription."
       />
-      {busy ? <button type="button" className="btn btn-ghost" onClick={onStop}>Stop</button> : <button className="btn btn-primary" disabled={empty}>Send</button>}
+      {busy ? <button type="button" className="btn btn-secondary" onClick={onStop}>Stop</button> : <button className="btn btn-primary" disabled={empty}>Send</button>}
     </form>
   );
 }

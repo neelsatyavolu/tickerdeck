@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { usePortfolios } from "@/components/Portfolios";
 import { SymbolSearch } from "@/components/SymbolSearch";
-import { ErrorText } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { ErrorText, Select } from "@/components/ui";
 import { CHART_RANGES, FORECAST_HORIZONS, newPanelId, PANEL_META, PANEL_TYPES, PANEL_WIDTHS, panelSchema, type Panel, type PanelType } from "@/lib/dashboard/schema";
 import { firstIssue } from "@/lib/validation";
 
@@ -54,23 +55,23 @@ export function PanelEditor({ initial, onSave, onCancel }: Props) {
 
   return (
     <div className="card stack">
-      <div className="label" style={{ color: "var(--fg)" }}>{initial ? "Edit panel" : "Add a panel"}</div>
-      <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label="Panel type">
+      <h2 className="card-title">{initial ? "Edit panel" : "Add a panel"}</h2>
+      <div className="row" role="radiogroup" aria-label="Panel type">
         {PANEL_TYPES.map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={t === type} className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 13, ...(t === type ? { background: "var(--fg)", color: "var(--bg)" } : {}) }} onClick={() => chooseType(t)}>
+          <button key={t} type="button" role="radio" aria-checked={t === type} className="chip choice" onClick={() => chooseType(t)}>
             {PANEL_META[t].label}
           </button>
         ))}
       </div>
-      <p className="serif muted" style={{ margin: 0, fontSize: 16 }}>{meta.description}</p>
+      <p>{meta.description}</p>
 
       {meta.maxSymbols > 0 ? (
         <div className="field">
-          <span className="label">Symbols {meta.maxSymbols > 1 ? `(${symbols.length}/${meta.maxSymbols})` : ""}</span>
-          <div className="row" style={{ gap: 6 }}>
+          <span className="field-label">Symbols {meta.maxSymbols > 1 ? `(${symbols.length}/${meta.maxSymbols})` : ""}</span>
+          <div className="row">
             {symbols.map((s) => (
-              <button key={s} type="button" className="btn btn-ghost mono" style={{ padding: "2px 8px", fontSize: 12 }} onClick={() => setSymbols((prev) => prev.filter((x) => x !== s))} aria-label={`Remove ${s}`}>
-                {s} ×
+              <button key={s} type="button" className="chip" onClick={() => setSymbols((prev) => prev.filter((x) => x !== s))} aria-label={`Remove ${s}`}>
+                {s}<Icon name="close" />
               </button>
             ))}
             {(symbols.length < meta.maxSymbols || meta.maxSymbols === 1) && <SymbolSearch placeholder={meta.maxSymbols === 1 && symbols.length ? "Replace symbol" : "Add a symbol"} onSelect={addSymbol} width={220} />}
@@ -78,46 +79,46 @@ export function PanelEditor({ initial, onSave, onCancel }: Props) {
         </div>
       ) : (
         <label className="field" style={{ maxWidth: 320 }}>
-          <span className="label">Portfolio</span>
-          <select className="input" value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
+          <span className="field-label">Portfolio</span>
+          <Select value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
             {portfolios.length === 0 && <option value="">No portfolios yet</option>}
             {portfolios.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </Select>
         </label>
       )}
 
       <div className="form-grid">
         <label className="field">
-          <span className="label">Title (optional)</span>
+          <span className="field-label">Title (optional)</span>
           <input className="input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={meta.label} />
         </label>
         <label className="field">
-          <span className="label">Width</span>
-          <select className="input" value={width} onChange={(e) => setWidth(Number(e.target.value))}>
+          <span className="field-label">Width</span>
+          <Select value={width} onChange={(e) => setWidth(Number(e.target.value))}>
             {PANEL_WIDTHS.map((w) => <option key={w} value={w}>{WIDTH_LABEL[w]}</option>)}
-          </select>
+          </Select>
         </label>
         {(type === "price" || type === "compare") && (
           <label className="field">
-            <span className="label">Range</span>
-            <select className="input" value={range} onChange={(e) => setRange(e.target.value)}>
+            <span className="field-label">Range</span>
+            <Select value={range} onChange={(e) => setRange(e.target.value)}>
               {CHART_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {type === "forecast" && (
           <label className="field">
-            <span className="label">Horizon</span>
-            <select className="input" value={horizon} onChange={(e) => setHorizon(e.target.value)}>
+            <span className="field-label">Horizon</span>
+            <Select value={horizon} onChange={(e) => setHorizon(e.target.value)}>
               {FORECAST_HORIZONS.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
+            </Select>
           </label>
         )}
       </div>
 
       <div className="row">
         <button type="button" className="btn btn-primary" onClick={save}>{initial ? "Save panel" : "Add panel"}</button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
       </div>
       <ErrorText error={error} />
     </div>

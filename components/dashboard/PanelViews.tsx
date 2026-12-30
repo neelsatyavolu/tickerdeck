@@ -7,11 +7,13 @@ import { CompareChart } from "@/components/charts/CompareChart";
 import { LineChart } from "@/components/charts/LineChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { useHeight } from "@/components/charts/useHeight";
+import { useWidth } from "@/components/charts/useWidth";
 import { ForecastPanel } from "@/components/ForecastPanel";
 import { FundamentalsTable } from "@/components/FundamentalsTable";
 import { useLivePrices } from "@/components/LivePrices";
 import { usePortfolios } from "@/components/Portfolios";
 import { KeyStatsGrid } from "@/components/StockPanels";
+import { Roll } from "@/components/motion";
 import { Change } from "@/components/ui";
 import { useHistories } from "@/components/useHistory";
 import { useOverviews } from "@/components/useOverviews";
@@ -26,10 +28,10 @@ import { aggregatePositions, portfolioTotals } from "@/lib/portfolio/math";
 // same cached hooks the rest of the app uses.
 
 const RANGE_TO_HISTORY: Record<NonNullable<Panel["range"]>, HistoryRange> = { "1M": "1mo", "3M": "3mo", "6M": "6mo", "1Y": "1y", "2Y": "2y", "5Y": "5y", "10Y": "10y" };
-const Loading = () => <div className="notice">Loading<span className="caret" aria-hidden="true" /></div>;
+const Loading = ({ height }: { height?: number }) => <div className="block-loading" style={{ height }} role="status" aria-label="Loading" />;
 
 const SymbolLink = ({ symbol }: { symbol: string }) => (
-  <Link href={`/s/${encodeURIComponent(symbol)}`} onMouseEnter={() => prefetchStock(symbol)} style={{ fontWeight: 500 }}>
+  <Link href={`/s/${encodeURIComponent(symbol)}`} className="name" onMouseEnter={() => prefetchStock(symbol)}>
     {symbol}
   </Link>
 );
@@ -49,7 +51,7 @@ function TilesView({ panel }: { panel: Panel }) {
     <div className="tiles-grid">
       {rows.map((r) => (
         <div key={r.symbol} className="tile">
-          <div className="label"><SymbolLink symbol={r.symbol} /></div>
+          <div className="label"><Link href={`/s/${encodeURIComponent(r.symbol)}`} onMouseEnter={() => prefetchStock(r.symbol)}>{r.symbol}</Link></div>
           <div className="value">{priceOf(r.symbol, r.price)}</div>
           <div className={`sub ${tone(r.change)}`}>{pct(r.change)}</div>
         </div>
@@ -60,21 +62,30 @@ function TilesView({ panel }: { panel: Panel }) {
 
 /** Diverging fill: green up, red down, neutral at zero; ±3% is full strength. */
 function heatColor(change: number | null): string {
-  if (change === null) return "var(--surface)";
+  if (change === null) return "var(--tint)";
   const strength = Math.min(1, Math.abs(change) / 0.03);
-  const pctMix = Math.round(12 + strength * 58);
-  return `color-mix(in srgb, ${change >= 0 ? "var(--ok)" : "var(--danger)"} ${pctMix}%, var(--bg))`;
+  return `color-mix(in srgb, ${change >= 0 ? "var(--ok)" : "var(--danger)"} ${Math.round(10 + strength * 38)}%, var(--canvas))`;
 }
+
+const HEAT_CELL = 88;
 
 function HeatmapView({ panel }: { panel: Panel }) {
   const { rows } = useDayChanges(panel.symbols);
+  const [ref, width] = useWidth<HTMLDivElement>();
+  // Cells are shared out so every row is full: 10 in 4 columns is 4 + 3 + 3, never 4 + 4 + 2.
+  const lines = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((width || 600) / HEAT_CELL))));
+  const at = (line: number) => Math.round((line * rows.length) / lines);
   return (
-    <div className="heatmap" role="list">
-      {rows.map((r) => (
-        <Link key={r.symbol} role="listitem" href={`/s/${encodeURIComponent(r.symbol)}`} className="heat-cell" style={{ background: heatColor(r.change) }} title={`${r.symbol} ${pct(r.change)} today`}>
-          <span className="mono" style={{ fontWeight: 500 }}>{r.symbol}</span>
-          <span className="num">{pct(r.change, 1)}</span>
-        </Link>
+    <div className="heatmap" role="list" ref={ref}>
+      {Array.from({ length: lines }, (_, l) => (
+        <div key={l} className="heat-row" role="presentation">
+          {rows.slice(at(l), at(l + 1)).map((r) => (
+            <Link key={r.symbol} role="listitem" href={`/s/${encodeURIComponent(r.symbol)}`} className="heat-cell" style={{ background: heatColor(r.change) }} title={`${r.symbol} ${pct(r.change)} today`}>
+              <span className="name">{r.symbol}</span>
+              <span className="num">{pct(r.change, 1)}</span>
+            </Link>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -91,14 +102,17 @@ function MoversView({ panel }: { panel: Panel }) {
   const row = (r: (typeof rows)[number]) => (
     <div key={r.symbol} className="mover-row">
       <SymbolLink symbol={r.symbol} />
-      <span className="mover-bar" aria-hidden="true"><span style={{ width: `${(Math.abs(r.change ?? 0) / max) * 100}%`, background: (r.change ?? 0) >= 0 ? "var(--ok)" : "var(--danger)" }} /></span>
+      <span className="bar" aria-hidden="true" style={{ width: `${(Math.abs(r.change ?? 0) / max) * 100}%` }} />
       <span className={`num ${tone(r.change)}`}>{pct(r.change)}</span>
     </div>
   );
+  if (up.length + down.length === 0) return <p className="cap">Nothing has moved today.</p>;
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div><div className="label" style={{ marginBottom: 8 }}>Up</div>{up.length ? up.map(row) : <div className="notice">Nothing up today.</div>}</div>
-      <div><div className="label" style={{ marginBottom: 8 }}>Down</div>{down.length ? down.map(row) : <div className="notice">Nothing down today.</div>}</div>
+    <div className="movers">
+      {up.length > 0 && <div className="cap">Up</div>}
+      {up.map(row)}
+      {down.length > 0 && <div className="cap">Down</div>}
+      {down.map(row)}
     </div>
   );
 }
@@ -108,8 +122,8 @@ function ReturnsView({ panel }: { panel: Panel }) {
   const { rows } = useDayChanges(panel.symbols);
   if (!ready && Object.keys(map).length === 0) return <Loading />;
   return (
-    <div className="table-wrap" style={{ borderTop: "none" }}>
-      <table className="data compact">
+    <div className="table-wrap">
+      <table className="data compact pin">
         <thead>
           <tr><th scope="col">Symbol</th><th scope="col" className="left">3M</th><th scope="col">Today</th><th scope="col">1M</th><th scope="col">YTD</th><th scope="col">1Y</th></tr>
         </thead>
@@ -147,9 +161,9 @@ function PriceView({ panel }: { panel: Panel }) {
     <div className="chart-fill" ref={ref} style={{ minHeight }}>
       <div>
         {failed.length ? (
-          <div className="notice">No price history for {symbol}.</div>
+          <p className="cap">No price history for {symbol}.</p>
         ) : loading && points.length === 0 ? (
-          <Loading />
+          <Loading height={height} />
         ) : (
           <LineChart points={points} label={`${symbol} price`} height={height} showVolume={!compact && !long && !symbol.startsWith("^")} money={!symbol.startsWith("^")} />
         )}
@@ -160,9 +174,13 @@ function PriceView({ panel }: { panel: Panel }) {
 
 function CompareView({ panel }: { panel: Panel }) {
   const { data, loading } = useHistories(panel.symbols, RANGE_TO_HISTORY[panel.range ?? "1Y"]);
+  const [ref, height] = useHeight<HTMLDivElement>(260);
   const series = panel.symbols.filter((s) => data[s]).map((s) => ({ symbol: s, points: data[s] }));
-  if (loading && series.length === 0) return <Loading />;
-  return <CompareChart series={series} height={260} />;
+  return (
+    <div className="chart-fill" ref={ref} style={{ minHeight: 260 }}>
+      <div>{loading && series.length === 0 ? <Loading height={height} /> : <CompareChart series={series} height={height} />}</div>
+    </div>
+  );
 }
 
 function ForecastView({ panel }: { panel: Panel }) {
@@ -180,7 +198,7 @@ function StatsView({ panel }: { panel: Panel }) {
   const { prices } = useLivePrices([symbol]);
   if (loading) return <Loading />;
   const stats = info?.stats.value;
-  if (!stats) return <div className="notice">{error ?? `No statistics for ${symbol}.`}</div>;
+  if (!stats) return <p className="cap">{error ?? `No statistics for ${symbol}.`}</p>;
   return <KeyStatsGrid stats={stats} price={prices[symbol]?.price ?? info?.quote.value?.price ?? null} />;
 }
 
@@ -191,7 +209,7 @@ function AnalystsView({ panel }: { panel: Panel }) {
   if (loading) return <Loading />;
   const targets = info?.targets.value?.targets;
   const rec = info?.recommendations.value?.[0];
-  if (!targets && !rec) return <div className="notice">No analyst coverage for {symbol}.</div>;
+  if (!targets && !rec) return <p className="cap">No analyst coverage for {symbol}.</p>;
   return (
     <div className="stack">
       {targets && <TargetRange targets={targets} price={prices[symbol]?.price ?? info?.quote.value?.price ?? null} />}
@@ -204,16 +222,20 @@ function NewsView({ panel }: { panel: Panel }) {
   const { info, loading } = useStockInfo(panel.symbols[0]);
   if (loading) return <Loading />;
   const items = info?.news.value ?? [];
-  if (items.length === 0) return <div className="notice">No recent headlines.</div>;
+  if (items.length === 0) return <p className="cap">No recent headlines.</p>;
   return (
-    <div className="panel-scroll">
+    <ul className="panel-scroll">
       {items.slice(0, 8).map((n) => (
-        <article key={n.url} className="news-item" style={{ padding: "12px 0" }}>
-          <a className="headline" style={{ fontSize: 16 }} href={n.url} target="_blank" rel="noopener noreferrer">{n.headline}</a>
-          <div className="meta">{n.source} · {timeAgo(n.time)}</div>
-        </article>
+        <li key={n.url}>
+          <article>
+            <a className="headline" href={n.url} target="_blank" rel="noopener noreferrer">
+              <span className="name">{n.headline}</span>
+              <span className="cap">{n.source}, {timeAgo(n.time)}</span>
+            </a>
+          </article>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -223,31 +245,32 @@ function PortfolioView({ panel }: { panel: Panel }) {
   const symbols = useMemo(() => [...new Set(portfolio?.holdings.map((h) => h.symbol) ?? [])], [portfolio]);
   const { prices } = useLivePrices(symbols);
   if (loading) return <Loading />;
-  if (!portfolio) return <div className="notice">That portfolio no longer exists.</div>;
+  if (!portfolio) return <p className="cap">That portfolio no longer exists.</p>;
   const positions = aggregatePositions(portfolio.holdings, prices);
   const totals = portfolioTotals(portfolio, positions);
   return (
-    <div className="stack" style={{ gap: 12 }}>
+    <div className="stack">
       <div className="spread">
         <div>
-          <div className="hero-value" style={{ fontSize: 32 }}>{usd(totals.marketValue + totals.cash)}</div>
-          <div className="row" style={{ marginTop: 4 }}><Change amount={totals.dayChange} percent={totals.dayChangePct} /><span className="faint mono" style={{ fontSize: 12 }}>today</span></div>
+          <div className="figure"><Roll text={usd(totals.marketValue + totals.cash)} /></div>
+          <div className="row"><Change amount={totals.dayChange} percent={totals.dayChangePct} /><span className="cap">today</span></div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="label">Total gain</div>
-          <div className={`num ${tone(totals.totalGain)}`}>{signedUsd(totals.totalGain)} <span className="faint">{pct(totals.totalGainPct, 1)}</span></div>
+        <div className="stat">
+          <div className="cap">Total gain</div>
+          <div className={`value ${tone(totals.totalGain)}`}>{signedUsd(totals.totalGain)}</div>
+          <div className="sub">{pct(totals.totalGainPct, 1)}</div>
         </div>
       </div>
-      <div className="stack" style={{ gap: 4 }}>
+      <div>
         {positions.filter((p) => p.weight).slice(0, 8).map((p) => (
           <div key={p.symbol} className="mover-row">
             <SymbolLink symbol={p.symbol} />
-            <span className="mover-bar" aria-hidden="true"><span style={{ width: `${(p.weight ?? 0) * 100}%`, background: "var(--fg-3)" }} /></span>
+            <span className="bar" aria-hidden="true" style={{ width: `${(p.weight ?? 0) * 100}%` }} />
             <span className="num">{((p.weight ?? 0) * 100).toFixed(1)}%</span>
           </div>
         ))}
       </div>
-      <Link href={`/p/${portfolio.id}`} className="notice">Open {portfolio.name} →</Link>
+      <Link href={`/p/${portfolio.id}`} className="link">Open {portfolio.name}</Link>
     </div>
   );
 }

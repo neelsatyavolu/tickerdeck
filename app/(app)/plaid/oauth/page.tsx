@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { PlaidLinkSession, usePendingLink } from "@/components/PlaidLink";
 import { usePortfolios } from "@/components/Portfolios";
+import { Working } from "@/components/Icon";
 import { ErrorText } from "@/components/ui";
 
 // Brokerages that use OAuth send the browser here after their own sign-in.
@@ -32,23 +33,23 @@ export default function PlaidOAuthPage() {
   const waiting = returnedTo === "" || (resumable && !outcome);
 
   return (
-    <div>
-      <h1 className="display">Brokerage sign-in</h1>
-      <section className="section">
+    <div className="empty">
+      <h1 className="title">Brokerage sign-in</h1>
+      <div className="mt-16">
         {waiting ? (
-          <p className="notice">Finishing the sign-in<span className="caret" aria-hidden="true" /></p>
+          <div role="status"><Working>Finishing the sign-in</Working></div>
         ) : outcome ? (
           <>
-            {outcome.message && <p className="notice" role="status">{outcome.message}</p>}
-            {!outcome.message && !outcome.error && <p className="notice">The sign-in was closed before it finished.</p>}
+            {outcome.message && <p role="status">{outcome.message}</p>}
+            {!outcome.message && !outcome.error && <p>The sign-in was closed before it finished.</p>}
             <ErrorText error={outcome.error ?? null} />
           </>
         ) : (
-          <p className="notice">There is no brokerage sign-in to finish.</p>
+          <p>There is no brokerage sign-in to finish.</p>
         )}
-        {!waiting && <p><Link className="btn btn-ghost" href="/settings">Back to settings</Link></p>}
-        {resumable && !outcome && <PlaidLinkSession pending={pending} receivedRedirectUri={returnedTo} onSettled={onSettled} />}
-      </section>
+      </div>
+      {!waiting && <Link className="btn btn-secondary" href="/settings">Back to settings</Link>}
+      {resumable && !outcome && <PlaidLinkSession pending={pending} receivedRedirectUri={returnedTo} onSettled={onSettled} />}
     </div>
   );
 }

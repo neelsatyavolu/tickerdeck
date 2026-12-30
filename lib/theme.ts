@@ -3,12 +3,12 @@
 // the attribute off, so the device's light/dark setting picks Ink or Paper.
 
 export const THEMES = [
-  { id: "system", label: "System", note: "Ink or Paper, following this device." },
-  { id: "ink", label: "Ink", note: "Warm near-black. The default dark." },
+  { id: "system", label: "System", note: "Follows this device." },
+  { id: "ink", label: "Ink", note: "Warm near-black." },
   { id: "paper", label: "Paper", note: "Off-white, for bright rooms." },
-  { id: "graphite", label: "Graphite", note: "Soft dark grey, kinder to old LCD panels." },
+  { id: "graphite", label: "Graphite", note: "Soft dark gray, for old LCD panels." },
   { id: "salmon", label: "Salmon", note: "Financial-paper pink." },
-  { id: "night", label: "Night", note: "Dimmed, for a screen left on after dark." },
+  { id: "night", label: "Night", note: "Dimmed, for a dark room." },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

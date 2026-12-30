@@ -15,7 +15,9 @@ import { AddToDashboard } from "@/components/dashboard/AddToDashboard";
 import { EarningsChart, KeyStatsGrid, Peers, PerformanceStrip, YahooLinks } from "@/components/StockPanels";
 import { useExtended } from "@/components/useExtended";
 import { useHistories, useIntraday } from "@/components/useHistory";
-import { Change, ErrorText, Seg } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { Reveal, Roll, Steady } from "@/components/motion";
+import { Change, Seg, Select } from "@/components/ui";
 import { cachedApi } from "@/lib/client/api";
 import { addHolding } from "@/lib/client/portfolios";
 import { priceOf, timeAgo, usd } from "@/lib/format";
@@ -82,12 +84,21 @@ export default function StockPage() {
     // The live trade extends the last bar, so the line moves between refreshes.
     return live?.fromTrade && lastBar && live.time > lastBar.t ? [...series, { t: live.time, v: live.price }] : series;
   }, [all, range, bars.points, live]);
+  // While minute bars load, the range that was showing stays (dimmed), so the chart never blinks out.
+  const [shown, setShown] = useState<{ symbol: string; range: Range; points: typeof points } | null>(null);
+  const pickRange = (next: Range) => {
+    if (points.length > 0) setShown({ symbol, range, points });
+    setRange(next);
+  };
+  const kept = shown?.symbol === symbol && points.length === 0 && bars.loading ? shown : null;
+  const drawn = kept?.points ?? points;
+  const drawnRange = kept?.range ?? range;
   const yearPoints = useMemo(() => lastDays(all, 366).map((p) => ({ t: p.t, v: p.close })), [all]);
   const returns = useMemo(() => periodReturns(all, price), [all, price]);
   const targetHistory = useMemo(() => (info?.targets.value?.history ?? []).map((p) => ({ t: p.t, v: p.target })), [info]);
   const stats = info?.stats.value;
   const name = stats?.name ?? info?.profile.value?.name ?? null;
-  const meta = [stats?.exchange ?? info?.profile.value?.exchange, stats?.sector, stats?.industry ?? info?.profile.value?.industry, stats?.assetClass === "etf" ? "ETF" : stats?.assetClass === "mutualfunds" ? "Mutual fund" : stats?.assetClass === "index" ? "Market index" : stats?.assetClass === "crypto" ? "Cryptocurrency" : null].filter(Boolean).join(" · ");
+  const meta = [stats?.exchange ?? info?.profile.value?.exchange, stats?.sector, stats?.industry ?? info?.profile.value?.industry, stats?.assetClass === "etf" ? "ETF" : stats?.assetClass === "mutualfunds" ? "Mutual fund" : stats?.assetClass === "index" ? "Market index" : stats?.assetClass === "crypto" ? "Cryptocurrency" : null].filter(Boolean).join(", ");
   const marketCap = stats?.marketCap ?? info?.profile.value?.marketCap ?? null;
   const rec = info?.recommendations.value?.[0];
   const isIndexPage = stats?.assetClass === "index";
@@ -102,79 +113,77 @@ export default function StockPage() {
     { label: "Forecast", done: forecastFor === symbol || (Boolean(checked[symbol]) && price === null), blocking: false },
   ];
 
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+
   if (error) {
     return (
-      <div className="stack">
-        <ErrorText error={error} />
-        <a className="btn btn-ghost" style={{ alignSelf: "flex-start" }} href={yahooUrl(symbol)} target="_blank" rel="noopener noreferrer">Look up {symbol} on Yahoo Finance ↗</a>
+      <div className="empty">
+        <h1 className="title" style={{ marginBottom: 12 }}>{symbol}</h1>
+        <p>{error}</p>
+        <a className="btn btn-secondary" href={yahooUrl(symbol)} target="_blank" rel="noopener noreferrer">Look up {symbol} on Yahoo Finance<Icon name="out" /></a>
       </div>
     );
   }
 
   return (
-    <PageGate key={symbol} title={symbol} steps={steps}>
-      <div className="label">{meta || "stock"}</div>
-      <div className="spread" style={{ marginTop: 8 }}>
+    <PageGate key={symbol} title={symbol} steps={steps} shape="figures">
+      <div className="page-head">
         <div>
-          <h1 className="display mono">{symbol}</h1>
-          <div className="serif muted" style={{ fontSize: 19, marginTop: 4 }}>{name ?? " "}</div>
-          {marketCap !== null && (
-            <div className="row" style={{ marginTop: 8 }}>
-              <span className="label">Market cap</span>
-              <span className="num">{usd(marketCap, { compact: true })}</span>
-            </div>
-          )}
+          <h1 className="title">{symbol}</h1>
+          {name && <p className="lede" style={{ marginTop: 2 }}>{name}</p>}
+          <p className="cap">{[meta, marketCap !== null ? `market cap ${usd(marketCap, { compact: true })}` : ""].filter(Boolean).join(", ") || "Stock"}</p>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="hero-value" style={{ fontSize: 40 }}>{priceOf(symbol, price)}</div>
-          <div className="row" style={{ justifyContent: "flex-end", marginTop: 4 }}>
+        <div className="row">
+          <button className="btn btn-quiet" onClick={() => ask(`What should I know about $${symbol} right now?`, { symbol })}>Ask about {symbol}</button>
+          <a className="btn btn-quiet" href={yahooUrl(symbol)} target="_blank" rel="noopener noreferrer">Yahoo Finance<Icon name="out" /></a>
+          <AddToDashboard label="Add chart" make={() => [{ type: "price", title: symbol, symbols: [symbol], range: "1Y", width: 6 }]} />
+          <WatchButton symbol={symbol} name={name} />
+          {!priceOnly && <AddButton open={adding} onOpen={() => { setAdding(true); setAdded(null); }} />}
+        </div>
+      </div>
+      {added && <p className="cap mt-16" role="status">{added}</p>}
+      <Reveal open={adding}>
+        <AddToPortfolio symbol={symbol} onDone={(message) => { setAdding(false); setAdded(message); }} />
+      </Reveal>
+
+      <div className="section-head mt-32" style={{ alignItems: "flex-end" }}>
+        <div>
+          <div className="figure"><Roll text={priceOf(symbol, price)} /></div>
+          <div className="row" style={{ marginTop: 2 }}>
             <Change amount={change} percent={change !== null && prevClose ? change / prevClose : null} money={!isIndexPage} />
-            <span className="faint mono" style={{ fontSize: 12 }}>{live?.fromTrade && lastTrade ? `trade ${timeAgo(live.time)}` : ext ? "at close" : "today"}</span>
+            <span className="cap">{live?.fromTrade && lastTrade ? `trade ${timeAgo(live.time)}` : ext ? "at close" : "today"}</span>
           </div>
           {ext && (
-            <div className="row" style={{ justifyContent: "flex-end", marginTop: 4 }} aria-label={ext.session === "pre" ? "Pre-market" : "After hours"}>
-              <span className="label">{ext.session === "pre" ? "Pre-market" : "After hours"}</span>
-              <span className="num">{priceOf(symbol, ext.price)}</span>
+            <div className="row" style={{ marginTop: 2 }} aria-label={ext.session === "pre" ? "Pre-market" : "After hours"}>
+              <span className="num name">{priceOf(symbol, ext.price)}</span>
               <Change amount={ext.change} percent={ext.changePct} />
-              {ext.asOf && <span className="faint mono" style={{ fontSize: 12 }}>{ext.asOf}</span>}
+              <span className="cap">{ext.session === "pre" ? "pre-market" : "after hours"}{ext.asOf && `, ${ext.asOf}`}</span>
             </div>
           )}
         </div>
+        <Seg label="History range" value={range} options={RANGE_KEYS} onChange={pickRange} />
       </div>
-
-      <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn btn-ghost" onClick={() => ask(`What should I know about $${symbol} right now?`, { symbol })}>Ask about {symbol}</button>
-        <WatchButton symbol={symbol} name={name} />
-        <AddToDashboard label="Add chart" make={() => [{ type: "price", title: symbol, symbols: [symbol], range: "1Y", width: 6 }]} />
-        <a className="btn btn-ghost" href={yahooUrl(symbol)} target="_blank" rel="noopener noreferrer">Yahoo Finance ↗</a>
-        {!priceOnly && <AddToPortfolio symbol={symbol} />}
-      </div>
-
-      <div style={{ marginTop: 24 }}>
+      <section aria-label="Price" className="price-chart" aria-busy={kept !== null}><Steady>
+        {(intraday ? bars.failed : failed.length > 0) ? (
+          <p className="cap">No price history available for {symbol}.</p>
+        ) : (intraday ? bars.loading && drawn.length === 0 : histLoading && all.length === 0) ? (
+          <div className="block-loading" style={{ height: 360 }} role="status" aria-label="Loading history" />
+        ) : (
+          <LineChart points={drawn} label={`${symbol} price`} height={360} money={!isIndexPage} intraday={isIntraday(drawnRange)} showVolume={!isIndexPage && (isIntraday(drawnRange) || RANGES[drawnRange] <= 731)} overlay={!isIntraday(drawnRange) && targetHistory.length ? { label: "Mean analyst target", points: targetHistory } : undefined} />
+        )}
+      </Steady></section>
+      <div className="mt-24">
         <PerformanceStrip rows={returns} />
       </div>
 
-      <section className="section">
-        <div className="spread">
-          <h2 className="display">Price</h2>
-          <Seg label="History range" value={range} options={RANGE_KEYS} onChange={setRange} />
-        </div>
-        {(intraday ? bars.failed : failed.length > 0) ? (
-          <div className="notice">No price history available for {symbol}.</div>
-        ) : (intraday ? bars.loading : histLoading && all.length === 0) ? (
-          <div className="notice">Loading history<span className="caret" aria-hidden="true" /></div>
-        ) : (
-          <LineChart points={points} label={`${symbol} price`} height={320} money={!isIndexPage} intraday={intraday} showVolume={!isIndexPage && (isIntraday(range) || RANGES[range] <= 731)} overlay={!intraday && targetHistory.length ? { label: "mean analyst target", points: targetHistory } : undefined} />
-        )}
-      </section>
-
       {!priceOnly && <section className="section">
-        <div className="spread"><h2 className="display">Key statistics</h2></div>
-        {!info ? <div className="notice">Loading</div> : stats ? <KeyStatsGrid stats={stats} price={price} /> : <div className="notice">{info.stats.error ?? "No statistics for this symbol."}</div>}
+        <div className="section-head"><h2 className="sect">Key statistics</h2></div>
+        {!info ? <Loading /> : stats ? <KeyStatsGrid stats={stats} price={price} /> : <p className="cap">{info.stats.error ?? "No statistics for this symbol."}</p>}
       </section>}
 
       {!isCryptoPage && <section className="section">
-        <div className="spread"><h2 className="display">Forecast</h2></div>
+        <div className="section-head"><h2 className="sect">Forecast</h2></div>
         <ForecastPanel
           exposures={price ? [{ symbol, value: price }] : []}
           runKey={`${symbol}:${price !== null}`}
@@ -185,86 +194,81 @@ export default function StockPage() {
         />
       </section>}
 
-      {!priceOnly && <>
-      <section className="section">
-        <div className="spread"><h2 className="display">Analysts</h2></div>
-        <div className="grid-cells cols-2">
-          <div>
-            <div className="label" style={{ marginBottom: 8 }}>Price targets</div>
-            {!info ? <div className="notice">Loading</div> : info.targets.value ? <TargetRange targets={info.targets.value.targets} price={price} /> : <div className="notice">{info.targets.error ?? "No analyst targets for this symbol."}</div>}
-          </div>
-          <div>
-            <div className="label" style={{ marginBottom: 8 }}>Ratings</div>
-            {!info ? <div className="notice">Loading</div> : rec ? <Ratings rec={rec} /> : <div className="notice">{info.recommendations.error ?? "No ratings for this symbol."}</div>}
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="spread"><h2 className="display">Earnings</h2></div>
-        {!info ? <div className="notice">Loading</div> : <EarningsChart rows={info.earnings.value ?? []} />}
-      </section>
-      </>}
-
-      <section className="section">
-        <div className="spread"><h2 className="display">{isIndexPage ? "Market news" : isCryptoPage ? "Crypto news" : "News"}</h2></div>
-        {!info ? (
-          <div className="notice">Loading</div>
-        ) : info.news.value?.length ? (
-          <div style={{ borderTop: "1px solid var(--border)" }}>
-            {info.news.value.map((n) => (
-              <article key={n.url} className="news-item">
-                <a className="headline" href={n.url} target="_blank" rel="noopener noreferrer">{n.headline}</a>
-                <div className="meta">{n.source} · {timeAgo(n.time)}</div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="notice">{info.news.error ?? "No company news in the last 10 days."}</div>
-        )}
-      </section>
-
       {!priceOnly && (
-        <section className="section">
-          <div className="spread"><h2 className="display">Peers</h2></div>
-          {!info ? <div className="notice">Loading</div> : <Peers symbols={info.peers.value ?? []} />}
-        </section>
+        <div className="halves">
+          <section>
+            <div className="section-head"><h2 className="sect">Analysts</h2></div>
+            <h3 className="card-title">Price targets</h3>
+            {!info ? <Loading /> : info.targets.value ? <TargetRange targets={info.targets.value.targets} price={price} /> : <p className="cap">{info.targets.error ?? "No analyst targets for this symbol."}</p>}
+            <h3 className="card-title mt-24" style={{ marginBottom: 6 }}>Ratings</h3>
+            {!info ? <Loading /> : rec ? <Ratings rec={rec} /> : <p className="cap">{info.recommendations.error ?? "No ratings for this symbol."}</p>}
+          </section>
+          <section>
+            <div className="section-head"><h2 className="sect">Earnings</h2></div>
+            {!info ? <Loading /> : <EarningsChart rows={info.earnings.value ?? []} />}
+          </section>
+        </div>
       )}
 
       <section className="section">
-        <div className="spread"><h2 className="display">More on Yahoo Finance</h2></div>
-        <YahooLinks symbol={symbol} />
+        <div className="section-head" style={{ marginBottom: 4 }}><h2 className="sect">{isIndexPage ? "Market news" : isCryptoPage ? "Crypto news" : "News"}</h2></div>
+        {!info ? (
+          <Loading />
+        ) : info.news.value?.length ? (
+          <ul className="two-up">
+            {info.news.value.map((n) => (
+              <li key={n.url}>
+                <a className="headline" href={n.url} target="_blank" rel="noopener noreferrer">
+                  <span className="name">{n.headline}</span>
+                  <span className="cap">{n.source}, {timeAgo(n.time)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="cap">{info.news.error ?? "No company news in the last 10 days."}</p>
+        )}
       </section>
+
+      <div className="halves">
+        {!priceOnly && (
+          <section>
+            <div className="section-head"><h2 className="sect">Peers</h2></div>
+            {!info ? <Loading /> : <Peers symbols={info.peers.value ?? []} />}
+          </section>
+        )}
+        <section>
+          <div className="section-head"><h2 className="sect">More on Yahoo Finance</h2></div>
+          <YahooLinks symbol={symbol} />
+        </section>
+      </div>
     </PageGate>
   );
 }
 
-function AddToPortfolio({ symbol }: { symbol: string }) {
-  const { portfolios: all, mutate } = usePortfolios();
-  // Portfolios synced from a brokerage can't take lots by hand.
-  const portfolios = all.filter((p) => !p.link);
-  const [open, setOpen] = useState(false);
+const Loading = () => <div className="block-loading" role="status" aria-label="Loading" />;
+
+/** Portfolios synced from a brokerage can't take lots by hand. */
+const useEditablePortfolios = () => usePortfolios().portfolios.filter((p) => !p.link);
+
+function AddButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  const any = useEditablePortfolios().length > 0;
+  return any ? <button className="btn btn-primary" onClick={onOpen} disabled={open} aria-expanded={open}>Add to portfolio</button> : null;
+}
+
+function AddToPortfolio({ symbol, onDone }: { symbol: string; onDone: (message: string | null) => void }) {
+  const { mutate } = usePortfolios();
+  const portfolios = useEditablePortfolios();
   const [target, setTarget] = useState("");
-  const [done, setDone] = useState<string | null>(null);
   const chosen = portfolios.find((p) => p.id === (target || portfolios[0]?.id));
 
-  if (portfolios.length === 0) return null;
-  if (!open) {
-    return (
-      <>
-        <button className="btn btn-primary" onClick={() => { setOpen(true); setDone(null); }}>Add to portfolio</button>
-        {done && <span className="notice" role="status">{done}</span>}
-      </>
-    );
-  }
-
   return (
-    <div className="card stack" style={{ width: "100%", marginTop: 8 }}>
+    <div className="card stack mt-24">
       <label className="field" style={{ maxWidth: 320 }}>
-        <span className="label">Portfolio</span>
-        <select className="input" value={chosen?.id ?? ""} onChange={(e) => setTarget(e.target.value)}>
-          {portfolios.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.kind})</option>)}
-        </select>
+        <span className="field-label">Portfolio</span>
+        <Select value={chosen?.id ?? ""} onChange={(e) => setTarget(e.target.value)}>
+          {portfolios.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select>
       </label>
       {chosen && (
         <HoldingForm
@@ -272,11 +276,10 @@ function AddToPortfolio({ symbol }: { symbol: string }) {
           kind={chosen.kind}
           fixedSymbol={symbol}
           submitLabel={`Add ${symbol}`}
-          onCancel={() => setOpen(false)}
+          onCancel={() => onDone(null)}
           onSubmit={async (values) => {
             await mutate(() => addHolding(chosen.id, values));
-            setDone(`Added to ${chosen.name}.`);
-            setOpen(false);
+            onDone(`Added to ${chosen.name}.`);
           }}
         />
       )}

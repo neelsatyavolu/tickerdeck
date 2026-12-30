@@ -42,7 +42,7 @@ test("sign-in link, assistant window, and the everything wall", async ({ page })
     await page.evaluate((sym) => fetch("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbol: sym }) }), s);
   }
   await page.goto("/d");
-  const card = page.locator(".grid-cells > div").filter({ hasText: "Everything wall" });
+  const card = page.locator(".layout-row").filter({ hasText: "Everything wall" });
   await card.getByLabel("Symbols for the wall").selectOption("watchlist");
   await card.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Watchlist wall" })).toBeVisible({ timeout: 30_000 });

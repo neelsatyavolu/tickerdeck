@@ -2,18 +2,41 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useDashboards } from "@/components/Dashboards";
 import { PageGate } from "@/components/PageGate";
 import { usePortfolios } from "@/components/Portfolios";
 import { SymbolSearch } from "@/components/SymbolSearch";
-import { ErrorText } from "@/components/ui";
+import { Thumb } from "@/components/dashboard/Thumb";
+import { ErrorText, Select } from "@/components/ui";
 import { useWatchlist } from "@/components/Watchlist";
 import { PANEL_META } from "@/lib/dashboard/schema";
 import { buildTemplate, TEMPLATES } from "@/lib/dashboard/templates";
 import { listPortfolios } from "@/lib/client/portfolios";
 import { listWatchlists } from "@/lib/client/watchlist";
 import { timeAgo } from "@/lib/format";
+
+type Portfolios = Awaited<ReturnType<typeof listPortfolios>>;
+type Lists = Awaited<ReturnType<typeof listWatchlists>>;
+
+function templateData(portfolios: Portfolios, lists: Lists, symbol?: string, source?: string) {
+  return {
+    portfolios: portfolios.map((p) => ({ id: p.id, name: p.name, symbols: [...new Set(p.holdings.filter((h) => h.shares > 0).map((h) => h.symbol))] })),
+    watchlist: (lists.find((l) => l.is_primary)?.items ?? []).map((w) => w.symbol),
+    watchlists: lists.filter((l) => !l.is_primary).map((l) => ({ id: l.id, name: l.name, symbols: l.items.map((i) => i.symbol) })),
+    symbol,
+    source,
+  };
+}
+
+/** A layout's panels, or none while there is nothing held or watched to fill it with. */
+function draw(id: string, data: ReturnType<typeof templateData>) {
+  try {
+    return buildTemplate(id, data).panels;
+  } catch {
+    return [];
+  }
+}
 
 export default function DashboardsPage() {
   const { dashboards, loading, error, create } = useDashboards();
@@ -41,74 +64,89 @@ export default function DashboardsPage() {
     start(id, async () => {
       // Read the latest portfolios and watchlist, in case they changed in another tab.
       const [freshPortfolios, freshLists] = await Promise.all([listPortfolios().catch(() => portfolios), listWatchlists().catch(() => lists)]);
-      const freshPrimary = freshLists.find((l) => l.is_primary)?.items ?? [];
-      const t = buildTemplate(id, {
-        portfolios: freshPortfolios.map((p) => ({ id: p.id, name: p.name, symbols: [...new Set(p.holdings.filter((h) => h.shares > 0).map((h) => h.symbol))] })),
-        watchlist: freshPrimary.map((w) => w.symbol),
-        watchlists: freshLists.filter((l) => !l.is_primary).map((l) => ({ id: l.id, name: l.name, symbols: l.items.map((i) => i.symbol) })),
-        symbol,
-        source,
-      });
+      const t = buildTemplate(id, templateData(freshPortfolios, freshLists, symbol, source));
       return create(t.name, t.panels);
     });
+  /** What each layout would look like with what the user holds and watches now. */
+  const drawings = useMemo(
+    () => Object.fromEntries(TEMPLATES.map((t) => [t.id, draw(t.id, templateData(portfolios, lists, t.needsSymbol ? "AAPL" : undefined, t.needsSource ? "all" : undefined))])),
+    [portfolios, lists],
+  );
 
   return (
     <PageGate title="dashboards" steps={[{ label: "Dashboards", done: !loading }]}>
-      <div className="label">{dashboards.length} dashboard{dashboards.length === 1 ? "" : "s"}</div>
-      <h1 className="display" style={{ marginTop: 8 }}>Dashboards</h1>
+      <div className="page-head">
+        <div>
+          <h1 className="title">Dashboards</h1>
+          <p className="cap">{dashboards.length} dashboard{dashboards.length === 1 ? "" : "s"}</p>
+        </div>
+      </div>
       <ErrorText error={error ?? actionError} />
 
       {dashboards.length > 0 && (
-        <section className="section" style={{ marginTop: 24 }}>
-          <div style={{ borderTop: "1px solid var(--border)" }}>
-            {dashboards.map((d) => (
-              <Link key={d.id} href={`/d/${d.id}`} className="list-row" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr) auto" }}>
-                <span style={{ fontWeight: 500 }}>{d.name}</span>
-                <span className="faint mono hide-sm" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {d.panels.length} panels · {[...new Set(d.panels.map((p) => PANEL_META[p.type].label))].join(", ")}
+        <ul className="list cascade mt-16">
+          {dashboards.map((d) => (
+            <li key={d.id}>
+              <Link href={`/d/${d.id}`} className="layout-row">
+                <Thumb panels={d.panels} />
+                <span>
+                  <span className="name">{d.name}</span>
+                  <span className="cap" style={{ display: "block" }}>
+                    {d.panels.length} panel{d.panels.length === 1 ? "" : "s"}{d.panels.length > 0 && `: ${[...new Set(d.panels.map((p) => PANEL_META[p.type].label))].join(", ").toLowerCase()}`}
+                  </span>
                 </span>
-                <span className="faint mono" style={{ fontSize: 12 }}>{timeAgo(Date.parse(d.updated_at))}</span>
+                <span className="cap">{timeAgo(Date.parse(d.updated_at))}</span>
               </Link>
-            ))}
-          </div>
-        </section>
+            </li>
+          ))}
+        </ul>
       )}
 
       <section className="section">
-        <div className="spread"><h2 className="display">New dashboard</h2></div>
-        <div className="grid-cells cols-3">
+        <div className="section-head" style={{ marginBottom: 4 }}><h2 className="sect">New dashboard</h2></div>
+        <ul className="list">
           {TEMPLATES.map((t) => (
-            <div key={t.id} className="stack" style={{ gap: 10 }}>
-              <div className="label" style={{ color: "var(--fg)" }}>{t.name}</div>
-              <p className="serif muted" style={{ margin: 0, fontSize: 16, flex: 1 }}>{t.description}</p>
-              {t.needsSource ? (
-                <div className="row">
-                  <select className="input" value={wallSource} onChange={(e) => setWallSource(e.target.value)} aria-label={`Symbols for the ${t.noun ?? "wall"}`}>
-                    <option value="all">All holdings + watchlists</option>
-                    {lists.map((l) => <option key={l.id} value={l.is_primary ? "watchlist" : `list:${l.id}`}>{l.is_primary ? "Watchlist" : `List: ${l.name}`}</option>)}
-                    {portfolios.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                  <button className="btn btn-primary" disabled={busy !== null} onClick={() => fromTemplate(t.id, undefined, wallSource)}>{busy === t.id ? "Creating" : "Create"}</button>
+            <li key={t.id}>
+              <div className="layout-row">
+                <Thumb panels={drawings[t.id]} />
+                <div>
+                  <h3 className="name">{t.name}</h3>
+                  <p className="cap">{t.description}</p>
                 </div>
-              ) : t.needsSymbol ? (
-                <div className="row">
-                  <SymbolSearch placeholder="Pick a ticker" keepValue onSelect={(s) => setDeepDive(s)} width={160} />
-                  <button className="btn btn-primary" disabled={!deepDive || busy !== null} onClick={() => fromTemplate(t.id, deepDive)}>{busy === t.id ? "Creating" : "Create"}</button>
-                </div>
-              ) : (
-                <div><button className="btn btn-primary" disabled={busy !== null} onClick={() => fromTemplate(t.id)}>{busy === t.id ? "Creating" : "Use this layout"}</button></div>
-              )}
-            </div>
+                {t.needsSource ? (
+                  <div className="row">
+                    <Select value={wallSource} onChange={(e) => setWallSource(e.target.value)} aria-label={`Symbols for the ${t.noun ?? "wall"}`}>
+                      <option value="all">All holdings and watchlists</option>
+                      {lists.map((l) => <option key={l.id} value={l.is_primary ? "watchlist" : `list:${l.id}`}>{l.is_primary ? "Watchlist" : `List: ${l.name}`}</option>)}
+                      {portfolios.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                    <button className="btn btn-secondary" disabled={busy !== null} onClick={() => fromTemplate(t.id, undefined, wallSource)}>{busy === t.id ? "Creating" : "Create"}</button>
+                  </div>
+                ) : t.needsSymbol ? (
+                  <div className="row">
+                    <SymbolSearch placeholder="Pick a ticker" keepValue onSelect={(s) => setDeepDive(s)} width={180} />
+                    <button className="btn btn-secondary" disabled={!deepDive || busy !== null} onClick={() => fromTemplate(t.id, deepDive)}>{busy === t.id ? "Creating" : "Create"}</button>
+                  </div>
+                ) : (
+                  <div><button className="btn btn-secondary" disabled={busy !== null} onClick={() => fromTemplate(t.id)}>{busy === t.id ? "Creating" : "Use this layout"}</button></div>
+                )}
+              </div>
+            </li>
           ))}
-          <div className="stack" style={{ gap: 10 }}>
-            <div className="label" style={{ color: "var(--fg)" }}>Blank</div>
-            <p className="serif muted" style={{ margin: 0, fontSize: 16, flex: 1 }}>Start empty and add panels yourself, or ask the assistant to build them.</p>
-            <form className="row" onSubmit={(e) => { e.preventDefault(); start("blank", () => create(blankName.trim() || "My dashboard")); }}>
-              <input className="input" placeholder="Name" value={blankName} maxLength={80} onChange={(e) => setBlankName(e.target.value)} aria-label="Dashboard name" />
-              <button className="btn btn-primary" disabled={busy !== null}>{busy === "blank" ? "Creating" : "Create"}</button>
-            </form>
-          </div>
-        </div>
+          <li>
+            <div className="layout-row">
+              <Thumb panels={[]} />
+              <div>
+                <h3 className="name">Blank</h3>
+                <p className="cap">Start empty and add panels yourself, or ask the assistant to build them.</p>
+              </div>
+              <form className="row" onSubmit={(e) => { e.preventDefault(); start("blank", () => create(blankName.trim() || "My dashboard")); }}>
+                <input className="input" style={{ maxWidth: 180 }} placeholder="Name" value={blankName} maxLength={80} onChange={(e) => setBlankName(e.target.value)} aria-label="Dashboard name" />
+                <button className="btn btn-secondary" disabled={busy !== null}>{busy === "blank" ? "Creating" : "Create"}</button>
+              </form>
+            </div>
+          </li>
+        </ul>
       </section>
     </PageGate>
   );

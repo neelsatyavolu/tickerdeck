@@ -4,10 +4,12 @@ import { useState } from "react";
 import { PORTFOLIO_KINDS, type Portfolio, type PortfolioKind } from "@/lib/portfolio/types";
 import { firstIssue, portfolioInputSchema } from "@/lib/validation";
 import { todayIso } from "@/lib/format";
-import { ErrorText } from "./ui";
+import { ErrorText, Select } from "./ui";
+
+export const KIND_LABEL: Record<PortfolioKind, string> = { holdings: "Holdings", watchlist: "Watchlist", paper: "Paper" };
 
 const KIND_HELP: Record<PortfolioKind, string> = {
-  holdings: "What you actually own: shares and cost basis.",
+  holdings: "What you own, with shares and cost.",
   watchlist: "Symbols to follow. Shares are optional.",
   paper: "A what-if basket with starting cash and a start date.",
 };
@@ -50,33 +52,33 @@ export function PortfolioForm({ initial, submitLabel, onSubmit, onCancel }: Prop
   return (
     <form className="card stack" onSubmit={submit}>
       <div className="form-grid">
-        <label className="field" style={{ gridColumn: "span 2" }}>
-          <span className="label">Name</span>
+        <label className="field wide">
+          <span className="field-label">Name</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required autoFocus />
         </label>
         <label className="field">
-          <span className="label">Type</span>
-          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as PortfolioKind)}>
-            {PORTFOLIO_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-          </select>
+          <span className="field-label">Type</span>
+          <Select value={kind} onChange={(e) => setKind(e.target.value as PortfolioKind)}>
+            {PORTFOLIO_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </Select>
         </label>
         {kind === "paper" && (
           <>
             <label className="field">
-              <span className="label">Starting cash</span>
-              <input className="input num" inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} />
+              <span className="field-label">Starting cash</span>
+              <input className="input" inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} />
             </label>
             <label className="field">
-              <span className="label">Start date</span>
-              <input className="input num" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+              <span className="field-label">Start date</span>
+              <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
           </>
         )}
       </div>
-      <div className="notice">{KIND_HELP[kind]}</div>
+      <p className="cap">{KIND_HELP[kind]}</p>
       <div className="row">
         <button className="btn btn-primary" disabled={busy}>{busy ? "Saving" : submitLabel}</button>
-        {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
+        {onCancel && <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>}
       </div>
       <ErrorText error={error} />
     </form>

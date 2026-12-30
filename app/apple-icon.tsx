@@ -9,8 +9,8 @@ export default function AppleIcon() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", background: "#0E0E0D" }}>
         <svg width="180" height="180" viewBox="0 0 32 32">
-          <polyline points="5,23 11,17 15,20 21,11 25,13" fill="none" stroke="#F2F0EA" strokeWidth="2.5" strokeLinejoin="miter" strokeLinecap="square" />
-          <rect x="24" y="9" width="5" height="5" fill="#4C8DFF" />
+          <path d="M6 23 13 15.5l4.5 3.5L25 9.5" fill="none" stroke="#F2F0EA" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx="25" cy="9.5" r="3" fill="#4C8DFF" />
         </svg>
       </div>
     ),

@@ -49,5 +49,5 @@ test("everything the worksheet asks for is on screen", async ({ page }) => {
     await expect(row).toContainText(/\d[\d.]*[KMB]? \/ \d/); // volume / average volume
   }
   await expect(page.getByRole("row").filter({ hasText: "BRK.A" })).toContainText("NYSE");
-  await expect(page.getByRole("row").filter({ hasText: "KO" }).first()).toContainText(/\$\d+\.\d{2} \/ \d/); // Coca-Cola pays a dividend
+  await expect(page.getByRole("row").filter({ hasText: "KO" }).first()).toContainText(/\$\d+\.\d{2} \d/); // Coca-Cola pays a dividend
 });

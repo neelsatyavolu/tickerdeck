@@ -41,7 +41,7 @@ test("import a Yahoo Finance CSV into a new portfolio", async ({ page }) => {
   await page.goBack();
   await expect(page.getByRole("heading", { name: "E2E Yahoo Import" })).toBeVisible();
 
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete portfolio" }).click();
   await expect(page.getByText("All portfolios")).toBeVisible();
 });

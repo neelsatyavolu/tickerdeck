@@ -8,7 +8,9 @@ import { useLivePrices } from "@/components/LivePrices";
 import { PageGate } from "@/components/PageGate";
 import { SymbolSearch } from "@/components/SymbolSearch";
 import { FundamentalsTable } from "@/components/FundamentalsTable";
-import { ErrorText, Seg } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { Steady, useGlide, useShuffle } from "@/components/motion";
+import { ConfirmButton, ErrorText, Seg } from "@/components/ui";
 import { useOverviews } from "@/components/useOverviews";
 import { useWatchlist } from "@/components/Watchlist";
 import { prefetchStock } from "@/lib/client/prefetch";
@@ -40,20 +42,17 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "r3m", label: "3M" },
   { key: "ytd", label: "YTD" },
   { key: "r1y", label: "1Y" },
-  { key: "range", label: "52-wk range" },
+  { key: "range", label: "52-week range" },
 ];
 
 function RangeCell({ symbol, low, high, price }: { symbol: string; low: number | null; high: number | null; price: number | null }) {
-  const usd = (n: number, o?: { digits?: number }) => priceOf(symbol, n, o?.digits);
-  if (low === null || high === null || price === null || high <= low) return <span className="faint">—</span>;
+  if (low === null || high === null || price === null || high <= low) return <span className="mute">—</span>;
   const at = Math.min(1, Math.max(0, (price - low) / (high - low)));
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }} title={`${usd(low)} – ${usd(high)}`}>
-      <span className="faint" style={{ fontSize: 11 }}>{usd(low, { digits: 0 })}</span>
-      <span style={{ position: "relative", width: 64, height: 6, background: "var(--accent-wash-2)", display: "inline-block" }} aria-label={`${Math.round(at * 100)}% of the way from the 52-week low to the high`} role="img">
-        <span style={{ position: "absolute", top: -3, left: `calc(${at * 100}% - 3px)`, width: 6, height: 12, background: "var(--fg)" }} />
-      </span>
-      <span className="faint" style={{ fontSize: 11 }}>{usd(high, { digits: 0 })}</span>
+    <span className="range" title={`${priceOf(symbol, low)} – ${priceOf(symbol, high)}`}>
+      <span className="cap">{priceOf(symbol, low, 0)}</span>
+      <span className="range-track" aria-label={`${Math.round(at * 100)}% of the way from the 52-week low to the high`} role="img"><i style={{ left: `${at * 100}%` }} /></span>
+      <span className="cap">{priceOf(symbol, high, 0)}</span>
     </span>
   );
 }
@@ -116,7 +115,10 @@ function WatchlistView() {
   }, [rows, sort]);
 
   const setSortKey = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "symbol" }));
-  const arrow = (key: SortKey) => (sort.key === key ? (sort.desc ? " ↓" : " ↑") : "");
+  const sortHead = (key: SortKey, label: string) => (
+    <button className="sort" onClick={() => setSortKey(key)}>{label}{sort.key === key && <Icon name={sort.desc ? "drop" : "up"} />}</button>
+  );
+  const ariaSort = (key: SortKey) => (sort.key === key ? (sort.desc ? "descending" : "ascending") : "none");
 
   const custom = sort.key === "custom";
 
@@ -171,7 +173,7 @@ function WatchlistView() {
   };
 
   const onDeleteList = async () => {
-    if (!active || active.is_primary || !window.confirm(`Delete the "${active.name}" list?`)) return;
+    if (!active || active.is_primary) return;
     try {
       await deleteList(active.id);
       router.push("/watchlist");
@@ -199,94 +201,83 @@ function WatchlistView() {
     }
   };
 
+  const tabs = useGlide<HTMLElement>();
+  const body = useShuffle<HTMLTableSectionElement>(sorted.map((r) => r.symbol).join(","));
+  const missingIndexes = INDEXES.filter((i) => !items.some((w) => w.symbol === i.symbol));
+
   return (
     <PageGate title="watchlists" steps={steps}>
-      <div className="spread">
-        <div style={{ minWidth: 0 }}>
-          <div className="label">{items.length} symbol{items.length === 1 ? "" : "s"}{active && !active.is_primary ? " · custom list" : ""}</div>
+      <div className="page-head">
+        <div>
           {renaming !== null && active ? (
-            <form onSubmit={(e) => { e.preventDefault(); onRenameList(); }} style={{ marginTop: 8 }}>
-              <input className="input display" style={{ fontSize: 28, width: "min(480px, 100%)" }} value={renaming} maxLength={60} autoFocus onChange={(e) => setRenaming(e.target.value)} onBlur={onRenameList} aria-label="List name" />
+            <form onSubmit={(e) => { e.preventDefault(); onRenameList(); }}>
+              <input className="input rename" value={renaming} maxLength={60} autoFocus onChange={(e) => setRenaming(e.target.value)} onBlur={onRenameList} aria-label="List name" />
             </form>
           ) : (
-            <h1 className="display" style={{ marginTop: 8 }}>{active?.name ?? "Watchlist"}</h1>
+            <h1 className="title">{active?.name ?? "Watchlist"}</h1>
           )}
+          <p className="cap">{items.length} symbol{items.length === 1 ? "" : "s"}</p>
         </div>
         <div className="row">
           {active && !active.is_primary && renaming === null && (
             <>
-              <button className="btn-text" onClick={() => setRenaming(active.name)}>Rename</button>
-              <button className="btn-text danger" onClick={onDeleteList}>Delete list</button>
+              <ConfirmButton title={`Delete ${active.name}?`} body="The list goes away. The stocks stay in your other lists and portfolios." action="Delete this list" onConfirm={onDeleteList}>Delete list</ConfirmButton>
+              <button className="btn btn-quiet" onClick={() => setRenaming(active.name)}>Rename</button>
             </>
           )}
           <SymbolSearch placeholder={`Add to ${active?.name ?? "watchlist"}`} onSelect={onAdd} width={280} />
         </div>
       </div>
 
-      <nav className="list-tabs" aria-label="Watchlists" style={{ marginTop: 16 }}>
-        {lists.map((l) => (
-          <Link key={l.id} className="list-tab" href={l.is_primary ? "/watchlist" : `/watchlist?list=${l.id}`} aria-current={l.id === listId ? "page" : undefined}>
-            {l.name}<span className="count">{l.items.length}</span>
-          </Link>
-        ))}
-        {creating === null ? (
-          <button className="list-tab btn-text" onClick={() => setCreating("")}>+ New list</button>
-        ) : (
-          <form className="row" style={{ gap: 6, padding: "4px 8px" }} onSubmit={(e) => { e.preventDefault(); onCreateList(); }}>
-            <input className="input" style={{ padding: "4px 8px", fontSize: 13 }} placeholder="List name" value={creating} maxLength={60} autoFocus onChange={(e) => setCreating(e.target.value)} aria-label="New list name" />
-            <button className="btn-text" disabled={!creating.trim() || savingList}>Create</button>
-            <button type="button" className="btn-text" onClick={() => setCreating(null)}>Cancel</button>
-          </form>
-        )}
-      </nav>
+      <div className="spread mt-24">
+        <div className="row">
+          <nav className="seg glide" aria-label="Watchlists" ref={tabs}>
+            {lists.map((l) => (
+              <Link key={l.id} href={l.is_primary ? "/watchlist" : `/watchlist?list=${l.id}`} aria-current={l.id === listId ? "page" : undefined} data-on={l.id === listId ? "" : undefined}>
+                {l.name}<span className="count">{l.items.length}</span>
+              </Link>
+            ))}
+          </nav>
+          {creating === null ? (
+            <button className="btn btn-quiet" onClick={() => setCreating("")}>+ New list</button>
+          ) : (
+            <form className="row" onSubmit={(e) => { e.preventDefault(); onCreateList(); }}>
+              <input className="input" style={{ width: 180 }} placeholder="List name" value={creating} maxLength={60} autoFocus onChange={(e) => setCreating(e.target.value)} aria-label="New list name" />
+              <button className="btn btn-secondary" disabled={!creating.trim() || savingList}>Create</button>
+              <button type="button" className="btn btn-quiet" onClick={() => setCreating(null)}>Cancel</button>
+            </form>
+          )}
+        </div>
+        {items.length > 0 && <Seg label="Table view" value={view} options={VIEWS} onChange={setView} />}
+      </div>
       <ErrorText error={error ?? actionError} />
 
-      {INDEXES.some((i) => !items.some((w) => w.symbol === i.symbol)) && (
-        <div className="row" style={{ marginTop: 16, gap: 6 }} aria-label="Add a market index">
-          <span className="label" style={{ marginRight: 4 }}>Indexes</span>
-          {INDEXES.filter((i) => !items.some((w) => w.symbol === i.symbol)).map((i) => (
-            <button key={i.symbol} className="btn btn-ghost" style={{ padding: "4px 12px", fontSize: 13 }} onClick={() => onAdd(i.symbol, i.name)}>
-              + {i.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {items.length > 0 && (
-        <div className="row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
-          <Seg label="Table view" value={view} options={VIEWS} onChange={setView} />
-        </div>
-      )}
+      <Steady>
       {items.length === 0 ? (
-        <div className="empty" style={{ marginTop: 24 }}>
-          <p>Follow stocks, ETFs and funds without holding them. Add one with the box above, or press Watch on any stock page.</p>
+        <div className="empty">
+          <p style={{ marginBottom: 0 }}>Follow stocks, ETFs and funds without holding them. Add one with the box above, or press Watch on any stock page.</p>
         </div>
       ) : view === "Fundamentals" ? (
-        <div style={{ marginTop: 12 }}>
+        <div className="mt-16 switched" key="fundamentals">
           <FundamentalsTable symbols={items.map((i) => i.symbol)} />
         </div>
       ) : (
-        <div className="table-wrap" style={{ marginTop: 12 }}>
-          <table className="data">
+        <div className="table-wrap mt-16 switched" key="performance">
+          <table className="data reflow watch">
             <thead>
               <tr>
-                <th scope="col" style={{ width: 28, paddingRight: 0 }}><span className="sr-only">Reorder</span></th>
-                <th scope="col" className="left" aria-sort={sort.key === "symbol" ? (sort.desc ? "descending" : "ascending") : "none"}>
-                  <button className="btn-text" style={{ padding: 0, font: "inherit", color: "inherit", letterSpacing: "inherit", textTransform: "inherit" }} onClick={() => setSortKey("symbol")}>Symbol{arrow("symbol")}</button>
-                </th>
-                <th scope="col" className="left">3M trend</th>
-                {COLUMNS.map((c) => (
-                  <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
-                    <button className="btn-text" style={{ padding: 0, font: "inherit", color: "inherit", letterSpacing: "inherit", textTransform: "inherit" }} onClick={() => setSortKey(c.key)}>{c.label}{arrow(c.key)}</button>
-                  </th>
-                ))}
-                <th scope="col"><span className="sr-only">Remove</span></th>
+                <th scope="col" className="grip-cell"><span className="sr-only">Reorder</span></th>
+                <th scope="col" className="left" aria-sort={ariaSort("symbol")}>{sortHead("symbol", "Symbol")}</th>
+                <th scope="col" className="left"><span>3M trend</span></th>
+                {COLUMNS.map((c) => <th key={c.key} scope="col" aria-sort={ariaSort(c.key)}>{sortHead(c.key, c.label)}</th>)}
+                <th scope="col"><span className="sr-only">Arrange and remove</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={body}>
               {sorted.map((r, i) => (
                 <tr
                   key={r.symbol}
+                  data-key={r.symbol}
                   draggable={custom}
                   onDragStart={(e) => {
                     setDragging(r.symbol);
@@ -308,39 +299,41 @@ function WatchlistView() {
                   onDragEnd={endDrag}
                   className={[dragging === r.symbol ? "row-dragging" : "", dropAt === i ? "drop-before" : "", dropAt === i + 1 && i === sorted.length - 1 ? "drop-after" : ""].join(" ")}
                 >
-                  <td style={{ paddingRight: 0 }}>
-                    {custom ? <span className="grip" aria-hidden="true" title="Drag to reorder" /> : null}
+                  <td className="grip-cell">{custom ? <span className="grip" title="Drag to reorder" aria-hidden="true"><Icon name="grip" /></span> : null}</td>
+                  <td className="left lead-name">
+                    <span className="symbol">
+                      <Link className="name" href={`/s/${encodeURIComponent(r.symbol)}`} onMouseEnter={() => prefetchStock(r.symbol)}>{r.symbol}</Link>
+                      <a href={yahooUrl(r.symbol)} target="_blank" rel="noopener noreferrer" className="out" aria-label={`${r.symbol} on Yahoo Finance`} title="Yahoo Finance"><Icon name="out" /></a>
+                    </span>
+                    {r.name && <div className="cap subname">{r.name}</div>}
                   </td>
-                  <td className="left" style={{ whiteSpace: "normal", minWidth: 160 }}>
-                    <Link href={`/s/${encodeURIComponent(r.symbol)}`} style={{ fontWeight: 500 }} onMouseEnter={() => prefetchStock(r.symbol)}>{r.symbol}</Link>
-                    <a href={yahooUrl(r.symbol)} target="_blank" rel="noopener noreferrer" className="faint" style={{ marginLeft: 8, fontSize: 12 }} aria-label={`${r.symbol} on Yahoo Finance`} title="Yahoo Finance">↗</a>
-                    {r.name && <div className="faint" style={{ fontFamily: "var(--sans)", fontSize: 12, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>}
-                  </td>
-                  <td className="left">
+                  <td className="left" data-label="3M trend">
                     <Sparkline values={r.overview?.spark ?? []} label={`${r.symbol} over 3 months: ${pct(r.r3m, 1)}`} />
                   </td>
-                  <td>
+                  <td className="lead-figure">
                     {priceOf(r.symbol, r.price)}
                     {ext[r.symbol] && (
-                      <div className={`${tone(ext[r.symbol].changePct)}`} style={{ fontSize: 11 }} title={`${ext[r.symbol].session === "pre" ? "Pre-market" : "After hours"} ${ext[r.symbol].asOf}`}>
-                        {ext[r.symbol].session === "pre" ? "pre" : "AH"} {priceOf(r.symbol, ext[r.symbol].price)} {pct(ext[r.symbol].changePct)}
+                      <div className="cap" title={`${ext[r.symbol].session === "pre" ? "Pre-market" : "After hours"} ${ext[r.symbol].asOf}`}>
+                        {ext[r.symbol].session === "pre" ? "Pre" : "After"} {priceOf(r.symbol, ext[r.symbol].price)} <span className={tone(ext[r.symbol].changePct)}>{pct(ext[r.symbol].changePct)}</span>
                       </div>
                     )}
                   </td>
-                  <td className={tone(r.day)}>{pct(r.day)}</td>
-                  <td className={tone(r.r1m)}>{pct(r.r1m, 1)}</td>
-                  <td className={tone(r.r3m)}>{pct(r.r3m, 1)}</td>
-                  <td className={tone(r.ytd)}>{pct(r.ytd, 1)}</td>
-                  <td className={tone(r.r1y)}>{pct(r.r1y, 1)}</td>
-                  <td><RangeCell symbol={r.symbol} low={r.overview?.low52 ?? null} high={r.overview?.high52 ?? null} price={r.price} /></td>
-                  <td>
-                    {custom && (
-                      <>
-                        <button className="btn-text" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${r.symbol} up`} title="Move up">↑</button>
-                        <button className="btn-text" onClick={() => move(i, i + 1)} disabled={i === sorted.length - 1} aria-label={`Move ${r.symbol} down`} title="Move down">↓</button>
-                      </>
-                    )}
-                    <button className="btn-text danger" onClick={() => onRemove(r.symbol)} aria-label={`Stop watching ${r.symbol}`}>Remove</button>
+                  <td className={tone(r.day)} data-label="Today">{pct(r.day)}</td>
+                  <td className={tone(r.r1m)} data-label="1M">{pct(r.r1m, 1)}</td>
+                  <td className={tone(r.r3m)} data-label="3M">{pct(r.r3m, 1)}</td>
+                  <td className={tone(r.ytd)} data-label="YTD">{pct(r.ytd, 1)}</td>
+                  <td className={tone(r.r1y)} data-label="1Y">{pct(r.r1y, 1)}</td>
+                  <td className="range-cell"><RangeCell symbol={r.symbol} low={r.overview?.low52 ?? null} high={r.overview?.high52 ?? null} price={r.price} /></td>
+                  <td className="tools-cell">
+                    <span className="row-tools">
+                      {custom && (
+                        <>
+                          <button className="btn btn-icon sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${r.symbol} up`} title="Move up"><Icon name="up" /></button>
+                          <button className="btn btn-icon sm" onClick={() => move(i, i + 1)} disabled={i === sorted.length - 1} aria-label={`Move ${r.symbol} down`} title="Move down"><Icon name="drop" /></button>
+                        </>
+                      )}
+                      <button className="btn btn-icon sm" onClick={() => onRemove(r.symbol)} aria-label={`Stop watching ${r.symbol}`} title="Stop watching"><Icon name="close" /></button>
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -348,13 +341,20 @@ function WatchlistView() {
           </table>
         </div>
       )}
-      <div className="spread" style={{ marginTop: 12 }}>
-        <p className="notice" style={{ margin: 0 }}>
-          {custom ? "Drag rows (or use ↑ ↓) to reorder. " : "Sorted by a column; switch to My order to rearrange. "}
-          Returns and the 52-week range come from daily closes; Today uses the live price.
-        </p>
-        {!custom && <button className="btn-text" onClick={() => setSort({ key: "custom", desc: false })}>My order</button>}
-      </div>
+      {items.length > 0 && view === "Performance" && (
+        <div className="spread mt-16">
+          <p className="cap">Returns and the 52-week range come from daily closes. Today uses the live price.</p>
+          {!custom && <button className="btn btn-secondary" onClick={() => setSort({ key: "custom", desc: false })}>My order</button>}
+        </div>
+      )}
+      </Steady>
+      {missingIndexes.length > 0 && (
+        <div className="row mt-24" role="group" aria-label="Add a market index">
+          {missingIndexes.map((i) => (
+            <button key={i.symbol} className="chip" onClick={() => onAdd(i.symbol, i.name)}>+ {i.name}</button>
+          ))}
+        </div>
+      )}
     </PageGate>
   );
 }

@@ -5,11 +5,12 @@ import { addTradingDays, nearestIndex, niceTicks, scale, tickLabel } from "@/lib
 import { points as fmtPoints, shortDate, usd } from "@/lib/format";
 import type { Forecast } from "@/lib/forecast/montecarlo";
 import type { SeriesPoint } from "./LineChart";
+import { clampTip } from "./clampTip";
 import { useWidth } from "./useWidth";
 
 type Props = { history: SeriesPoint[]; forecast: Forecast; height?: number; money?: boolean };
 
-const PAD = { top: 12, right: 64, bottom: 24, left: 56 };
+const PAD = { top: 12, right: 64, bottom: 26, left: 60 };
 
 /** Recent history, then the forecast's 50% and 90% ranges and median fanning out. */
 export function FanChart({ history, forecast, height = 260, money = true }: Props) {
@@ -62,37 +63,36 @@ export function FanChart({ history, forecast, height = 260, money = true }: Prop
               <text key={t} x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{tickLabel(t, money)}</text>
             ))}
             {history.length > 1 && <text x={PAD.left} y={height - 6}>{shortDate(tStart)}</text>}
-            <text x={x(t0)} y={height - 6} textAnchor={history.length > 1 ? "middle" : "start"}>today</text>
+            {/* The dates at both ends need the room more on a phone. */}
+            {width > 420 && <text x={x(t0)} y={height - 6} textAnchor={history.length > 1 ? "middle" : "start"}>Today</text>}
             <text x={width - PAD.right} y={height - 6} textAnchor="end">{shortDate(tEnd)}</text>
           </g>
-          <line x1={x(t0)} x2={x(t0)} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--border-strong)" />
-          <path d={band("p5", "p95")} fill="var(--accent-wash)" />
-          <path d={band("p25", "p75")} fill="var(--accent-wash-2)" />
-          {history.length > 1 && <path d={hist} fill="none" stroke="var(--fg-2)" strokeWidth={2} strokeLinejoin="round" />}
+          <line x1={x(t0)} x2={x(t0)} y1={PAD.top} y2={height - PAD.bottom} className="rule" />
+          <path d={band("p5", "p95")} fill="var(--range-90)" />
+          <path d={band("p25", "p75")} fill="var(--range-50)" />
+          {history.length > 1 && <path d={hist} fill="none" stroke="var(--mute)" strokeWidth={2} strokeLinejoin="round" />}
           <path d={median} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
           <g className="axis">
             <text x={width - PAD.right + 6} y={y(end.p95)} dy="0.32em">{tickLabel(end.p95, money)}</text>
-            <text x={width - PAD.right + 6} y={y(end.p50)} dy="0.32em" style={{ fill: "var(--fg)" }}>{tickLabel(end.p50, money)}</text>
+            <text x={width - PAD.right + 6} y={y(end.p50)} dy="0.32em" className="on">{tickLabel(end.p50, money)}</text>
             <text x={width - PAD.right + 6} y={y(end.p5)} dy="0.32em">{tickLabel(end.p5, money)}</text>
           </g>
-          {h && hover !== null && <line x1={bx[hover]} x2={bx[hover]} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--border-strong)" />}
+          {h && hover !== null && <line x1={bx[hover]} x2={bx[hover]} y1={PAD.top} y2={height - PAD.bottom} className="rule" />}
         </svg>
         {h && hover !== null && (
-          <div className="tooltip" style={{ left: bx[hover], top: y(h.p95) }}>
-            <div className="t-label">{shortDate(h.t)} · day {h.day}</div>
-            <div>95th {fmt(h.p95)}</div>
-            <div>75th {fmt(h.p75)}</div>
-            <div>median {fmt(h.p50)}</div>
-            <div>25th {fmt(h.p25)}</div>
-            <div>5th {fmt(h.p5)}</div>
+          <div className="tooltip" style={{ left: clampTip(bx[hover], width, 92), top: PAD.top }}>
+            <div className="t-label">{shortDate(h.t)}, day {h.day}</div>
+            {([["95th", h.p95], ["75th", h.p75], ["Median", h.p50], ["25th", h.p25], ["5th", h.p5]] as const).map(([k, v]) => (
+              <div key={k} className="t-pair"><span className="t-label">{k}</span><span>{fmt(v)}</span></div>
+            ))}
           </div>
         )}
       </div>
       <div className="legend" aria-hidden="true">
-        <span><span className="sw" style={{ background: "var(--fg-2)", height: 2 }} />history</span>
-        <span><span className="sw" style={{ background: "var(--accent)", height: 2 }} />median</span>
-        <span><span className="sw" style={{ background: "var(--accent-wash-2)" }} />50% of outcomes</span>
-        <span><span className="sw" style={{ background: "var(--accent-wash)" }} />90% of outcomes</span>
+        <span><span className="sw line" style={{ background: "var(--mute)" }} />History</span>
+        <span><span className="sw line" style={{ background: "var(--accent)" }} />Median</span>
+        <span><span className="sw" style={{ background: "var(--range-50)" }} />50% of outcomes</span>
+        <span><span className="sw" style={{ background: "var(--range-90)" }} />90% of outcomes</span>
       </div>
     </div>
   );

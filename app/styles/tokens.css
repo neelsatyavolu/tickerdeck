@@ -1,0 +1,167 @@
+/* Ledger v4 tokens (DESIGN.md). Written out per theme instead of with
+   light-dark(), because old tablets used as wall displays don't support it.
+   Each theme also works on a subtree, which is how the picker draws swatches. */
+
+:root {
+  --sans: var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: var(--font-geist-mono), "Geist Mono", ui-monospace, Menlo, monospace;
+  --r-control: 8px; --r-well: 12px; --r-card: 16px; --r-sheet: 20px;
+  --dur-color: 150ms; --dur-leave: 180ms; --dur-close: 220ms; --dur-spring: 420ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --spring: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+/* Older browsers would drop a whole transition that names linear(). */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.0503, 0.1665, 0.3098, 0.4554, 0.5889, 0.7032, 0.796, 0.868, 0.9213, 0.9591, 0.9846, 1.0005, 1.0096, 1.014, 1.0152, 1.0145, 1.0127, 1.0105, 1.0083, 1.0063, 1.0046, 1.0031, 1.002, 1.0012, 1.0006, 1.0002, 1, 1);
+  }
+}
+
+/* Ink, and the base the other dark themes adjust. */
+:root, [data-theme="ink"], [data-theme="graphite"], [data-theme="night"] {
+  --canvas: #0e0e0d;
+  --card: #141413;
+  --plane: #1a1a18;
+  --float: #1a1a18;
+  --deep: #090908;
+  --ink: #f2f0ea;
+  --body: rgb(242 240 234 / 0.86);
+  --mute: rgb(242 240 234 / 0.55);
+  --stone: rgb(242 240 234 / 0.28);
+  --tint: rgb(242 240 234 / 0.08);
+  --line: rgb(242 240 234 / 0.08);
+  --line-strong: rgb(242 240 234 / 0.18);
+  --field: rgb(242 240 234 / 0.42);
+  --primary: #f2f0ea;
+  --primary-on: #0e0e0d;
+  --primary-hover: #e4e1d9;
+  --accent: #4c8dff;
+  --accent-hover: #6fa3ff;
+  --accent-on: #0e0e0d;
+  --selection: rgb(76 141 255 / 0.35);
+  --ok: #4fbf85;
+  --danger: #ee5a4b;
+  --warn: #d9a23a;
+  --scrim: rgb(9 9 8 / 0.7);
+  --shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(9 9 8 / 0.6);
+  --glide: rgb(242 240 234 / 0.12);
+  /* Forecast ranges: the active series' own color, thinned out. */
+  --range-90: rgb(76 141 255 / 0.12);
+  --range-50: rgb(76 141 255 / 0.24);
+  /* Several series in one chart (validated categorical palette). Marks only. */
+  --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+  --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+  color-scheme: dark;
+}
+
+/* Paper, and the base Salmon adjusts. */
+[data-theme="paper"], [data-theme="salmon"] {
+  --canvas: #f7f5ef;
+  --card: #fbfaf6;
+  --plane: #efece4;
+  --float: #fbfaf6;
+  --deep: #141413;
+  --ink: #16161a;
+  --body: rgb(22 22 26 / 0.86);
+  --mute: rgb(22 22 26 / 0.64);
+  --stone: rgb(22 22 26 / 0.28);
+  --tint: rgb(22 22 26 / 0.07);
+  --line: rgb(22 22 26 / 0.1);
+  --line-strong: rgb(22 22 26 / 0.22);
+  --field: rgb(22 22 26 / 0.5);
+  --primary: #16161a;
+  --primary-on: #f7f5ef;
+  --primary-hover: #2a2a2f;
+  --accent: #2a63cc;
+  --accent-hover: #1f4fa8;
+  --accent-on: #ffffff;
+  --selection: rgb(42 99 204 / 0.25);
+  --ok: #1a7048;
+  --danger: #bc2e23;
+  --warn: #8a5e12;
+  --scrim: rgb(22 22 26 / 0.4);
+  --shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(22 22 26 / 0.14);
+  --glide: #fbfaf6;
+  --range-90: rgb(42 99 204 / 0.1);
+  --range-50: rgb(42 99 204 / 0.2);
+  --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
+  --series-5: #e87ba4; --series-6: #008300; --series-7: #4a3aa7; --series-8: #e34948;
+  color-scheme: light;
+}
+/* The same, for a light device with no theme chosen. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --canvas: #f7f5ef;
+    --card: #fbfaf6;
+    --plane: #efece4;
+    --float: #fbfaf6;
+    --deep: #141413;
+    --ink: #16161a;
+    --body: rgb(22 22 26 / 0.86);
+    --mute: rgb(22 22 26 / 0.64);
+    --stone: rgb(22 22 26 / 0.28);
+    --tint: rgb(22 22 26 / 0.07);
+    --line: rgb(22 22 26 / 0.1);
+    --line-strong: rgb(22 22 26 / 0.22);
+    --field: rgb(22 22 26 / 0.5);
+    --primary: #16161a;
+    --primary-on: #f7f5ef;
+    --primary-hover: #2a2a2f;
+    --accent: #2a63cc;
+    --accent-hover: #1f4fa8;
+    --accent-on: #ffffff;
+    --selection: rgb(42 99 204 / 0.25);
+    --ok: #1a7048;
+    --danger: #bc2e23;
+    --warn: #8a5e12;
+    --scrim: rgb(22 22 26 / 0.4);
+    --shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(22 22 26 / 0.14);
+    --glide: #fbfaf6;
+    --range-90: rgb(42 99 204 / 0.1);
+    --range-50: rgb(42 99 204 / 0.2);
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
+    --series-5: #e87ba4; --series-6: #008300; --series-7: #4a3aa7; --series-8: #e34948;
+    color-scheme: light;
+  }
+}
+
+/* Salmon: Paper on financial-newsprint pink. */
+[data-theme="salmon"] {
+  --canvas: #fff1e5;
+  --card: #fff8f1;
+  --plane: #f8e5d6;
+  --float: #fff8f1;
+  --tint: rgb(51 34 20 / 0.07);
+  --line: rgb(51 34 20 / 0.12);
+  --line-strong: rgb(51 34 20 / 0.24);
+  --glide: #fff8f1;
+}
+
+/* Graphite: Ink lifted to a soft gray, for panels that crush near-black. */
+[data-theme="graphite"] {
+  --canvas: #1d1d1b;
+  --card: #232321;
+  --plane: #282825;
+  --float: #2b2b28;
+  --mute: rgb(242 240 234 / 0.6);
+  --danger: #f4705f;
+  --line: rgb(242 240 234 / 0.1);
+}
+
+/* Night: Ink with the brightness taken down for a dark room. */
+[data-theme="night"] {
+  --canvas: #0a0a09;
+  --card: #0f0f0e;
+  --plane: #141412;
+  --float: #161614;
+  --ink: #b9b6ae;
+  --body: rgb(185 182 174 / 0.88);
+  --mute: rgb(185 182 174 / 0.7);
+  --stone: rgb(185 182 174 / 0.32);
+  --primary: #b9b6ae;
+  --primary-hover: #a9a69e;
+  --accent: #4c82de;
+  --accent-hover: #6493e4;
+  --ok: #3f996b;
+  --danger: #d4594c;
+}

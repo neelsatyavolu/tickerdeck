@@ -6,7 +6,9 @@ import { AssistantDefaults } from "@/components/AssistantDefaults";
 import { Brokerages } from "@/components/Brokerages";
 import { ThemePicker } from "@/components/Theme";
 import { XanomAccount } from "@/components/XanomAccount";
-import { ErrorText } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { Reveal } from "@/components/motion";
+import { ErrorText, Setting } from "@/components/ui";
 import { authClient } from "@/lib/auth/client";
 
 type Provider = "codex" | "grok";
@@ -111,7 +113,7 @@ function Connection({ provider, connected, onChange }: { provider: Provider; con
   const signInLink = (label: string, className: string) =>
     signInUrl ? (
       <a className={className} href={signInUrl} target="_blank" rel="noopener noreferrer" onClick={() => setPending(true)}>
-        {label} <span aria-hidden="true">↗</span>
+        {label}<Icon name="out" />
       </a>
     ) : error ? (
       <button type="button" className={className} onClick={() => { setError(null); setAttempt((n) => n + 1); }}>Try again</button>
@@ -120,27 +122,34 @@ function Connection({ provider, connected, onChange }: { provider: Provider; con
     );
 
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div className="spread">
-        <div className="label" style={{ color: "var(--fg)" }}>{info.name}</div>
-        <span className="status"><span className={`dot ${connected ? "ok" : ""}`} />{connected ? "connected" : "not connected"}</span>
+    <div className="card">
+      <div className="setting-row">
+        <div>
+          <h3 className="name">{info.name}</h3>
+          <p className="cap">{info.plan}</p>
+        </div>
+        <div className="row">
+          {connected ? (
+            <>
+              <span className="status"><span className="dot ok" />Connected</span>
+              <button className="btn btn-secondary" onClick={disconnect} disabled={busy}>Disconnect</button>
+            </>
+          ) : (
+            !pending && signInLink(`Connect ${info.name}`, "btn btn-secondary")
+          )}
+        </div>
       </div>
-      <p className="serif muted" style={{ margin: 0, fontSize: 17 }}>{info.plan}</p>
-      {connected ? (
-        <div><button className="btn btn-ghost" onClick={disconnect} disabled={busy}>Disconnect</button></div>
-      ) : pending ? (
-        <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); complete(); }}>
-          <p className="notice" style={{ margin: 0 }}>Sign-in opened in a new tab. {info.paste}</p>
-          <input className="input mono" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste the address or code" autoFocus spellCheck={false} autoComplete="off" />
+      <Reveal open={!connected && pending}>
+        <form className="stack mt-16" onSubmit={(e) => { e.preventDefault(); complete(); }}>
+          <p>Sign-in opened in a new tab. {info.paste}</p>
+          <input className="input code" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste the address or code" aria-label={`${info.name} address or code`} autoFocus spellCheck={false} autoComplete="off" />
           <div className="row">
             <button className="btn btn-primary" disabled={busy || !pasted.trim()}>{busy ? "Connecting" : "Finish connecting"}</button>
-            {signInLink("Open sign-in again", "btn-text")}
-            <button type="button" className="btn-text" onClick={() => setPending(false)}>Cancel</button>
+            {signInLink("Open sign-in again", "btn btn-quiet")}
+            <button type="button" className="btn btn-quiet" onClick={() => setPending(false)}>Cancel</button>
           </div>
         </form>
-      ) : (
-        <div>{signInLink(`Connect ${info.name}`, "btn btn-primary")}</div>
-      )}
+      </Reveal>
       <ErrorText error={error} />
     </div>
   );
@@ -164,45 +173,37 @@ export default function SettingsPage() {
   };
 
   return (
-    <div>
-      <h1 className="display">Settings</h1>
+    <>
+      <div className="page-head"><h1 className="title">Settings</h1></div>
 
-      <section className="section">
-        <div className="spread"><h2 className="display">AI subscriptions</h2></div>
-        <p className="serif muted" style={{ fontSize: 17, maxWidth: "62ch", marginTop: 0 }}>
-          The assistant runs on your own subscription. Sign-in tokens are kept in secure cookies in this browser only and are never saved to the database.
-        </p>
-        <div className="grid-cells cols-2">
-          {(["codex", "grok"] as const).map((p) => (
-            <Connection key={p} provider={p} connected={Boolean(status?.[p])} onChange={refreshStatus} />
-          ))}
-        </div>
-      </section>
+      <Setting first title="AI subscriptions" about="The assistant runs on your own subscription. Sign-in tokens are kept in secure cookies in this browser and are never saved to the database.">
+        {(["codex", "grok"] as const).map((p) => (
+          <Connection key={p} provider={p} connected={Boolean(status?.[p])} onChange={refreshStatus} />
+        ))}
+      </Setting>
 
-      <section className="section">
-        <div className="spread"><h2 className="display">Assistant defaults</h2></div>
+      <Setting title="Assistant defaults" about="Saved in this browser, like your sign-ins. You can still switch the model in the assistant window.">
         <AssistantDefaults connected={status} />
-      </section>
+      </Setting>
 
       <Brokerages />
 
-      <section className="section">
-        <div className="spread"><h2 className="display">Appearance</h2></div>
-        <p className="serif muted" style={{ fontSize: 17, maxWidth: "62ch", marginTop: 0 }}>
-          The theme is saved in this browser, so a wall display can look different from your laptop.
-        </p>
+      <Setting title="Appearance" about="The theme is saved in this browser, so a wall display can look different from your laptop.">
         <ThemePicker />
-      </section>
+      </Setting>
 
-      <section className="section">
-        <div className="spread"><h2 className="display">Account</h2></div>
-        <div className="row">
-          <span className="mono">{email ?? "…"}</span>
-          <button className="btn btn-ghost" onClick={signOut} disabled={signingOut}>Sign out</button>
+      <Setting title="Account" about="How you sign in to tickerquill.">
+        <div className="card">
+          <div className="setting-row">
+            <div>
+              <div className="name" style={{ overflowWrap: "anywhere" }}>{email ?? "…"}</div>
+              {userId && <p className="cap">User id <span className="code">{userId}</span></p>}
+            </div>
+            <button className="btn btn-secondary" onClick={signOut} disabled={signingOut}>Sign out</button>
+          </div>
+          <XanomAccount />
         </div>
-        {userId && <p className="notice">User id <span className="mono">{userId}</span></p>}
-        <XanomAccount />
-      </section>
-    </div>
+      </Setting>
+    </>
   );
 }

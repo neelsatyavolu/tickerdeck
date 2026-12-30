@@ -1,0 +1,58 @@
+/* Movement (DESIGN.md, Motion). The scripted half is components/motion.tsx. */
+
+/* Unfolds in place; what is below slides. */
+.reveal { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur-close) var(--ease-out), opacity 120ms; }
+.reveal[data-open] { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows var(--dur-spring) var(--spring), opacity 220ms 60ms; }
+.reveal > * { min-height: 0; overflow: hidden; }
+/* Once open, let menus and focus rings inside reach past the edge. */
+.reveal[data-settled] > * { overflow: visible; }
+
+@keyframes grow { from { opacity: 0; transform: scale(0.92); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+@keyframes appear { from { opacity: 0; } }
+
+/* A page that had to load brings its first rows in one after another, once. */
+[data-arrived] .cascade > :nth-child(-n + 12) { animation: arrive var(--dur-spring) var(--spring) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+.cascade > :nth-child(2) { --i: 1; } .cascade > :nth-child(3) { --i: 2; } .cascade > :nth-child(4) { --i: 3; } .cascade > :nth-child(5) { --i: 4; }
+.cascade > :nth-child(6) { --i: 5; } .cascade > :nth-child(7) { --i: 6; } .cascade > :nth-child(8) { --i: 7; } .cascade > :nth-child(9) { --i: 8; }
+.cascade > :nth-child(10) { --i: 9; } .cascade > :nth-child(11) { --i: 10; } .cascade > :nth-child(12) { --i: 11; }
+
+/* What a switch brings in, under controls that stay still. */
+.switched { animation: arrive var(--dur-spring) var(--spring); }
+
+/* Rolling digits: each digit is a strip of ten that slides to its number. */
+.roll { display: inline-flex; clip-path: inset(0 -0.1em); }
+.roll > span { display: block; position: relative; white-space: pre; }
+.roll > .digit > b { font-weight: inherit; visibility: hidden; }
+.roll > .digit > i { position: absolute; inset: 0 auto auto 0; font-style: normal; white-space: pre; text-align: center; transform: translateY(calc(var(--d) * -10%)); transition: transform var(--dur-spring) var(--spring); }
+
+/* The signature: the mark's line is written while real work runs. */
+.quill { width: 26px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.quill path { stroke-dasharray: 1; animation: write 1.8s var(--ease-out) infinite; }
+@keyframes write { 0% { stroke-dashoffset: 1; } 60%, 75% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.working { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--mute); }
+
+/* Pages leave quickly, then the new one arrives from its own side. */
+::view-transition { pointer-events: none; }
+::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
+::view-transition-group(topbar) { animation: none; z-index: 2; }
+::view-transition-old(topbar) { display: none; }
+::view-transition-new(topbar) { animation: none; }
+::view-transition-old(.page-forward), ::view-transition-old(.page-back), ::view-transition-old(.page-swap) { animation: leave 100ms ease-out both; }
+::view-transition-new(.page-forward), ::view-transition-new(.page-back) { animation: appear 200ms 90ms ease-out both, enter var(--dur-spring) 90ms var(--spring) both; }
+::view-transition-new(.page-swap) { animation: appear 200ms 90ms ease-out both; }
+::view-transition-old(.page-forward) { --to: -16px; } ::view-transition-new(.page-forward) { --from: 28px; }
+::view-transition-old(.page-back) { --to: 16px; } ::view-transition-new(.page-back) { --from: -28px; }
+@keyframes leave { to { opacity: 0; transform: translateX(var(--to, 0)); } }
+@keyframes enter { from { transform: translateX(var(--from, 0)); } }
+
+/* Theme: one crossfade of the whole page. */
+[data-vt="theme"] .topbar { view-transition-name: none; }
+[data-vt="theme"] * { transition: none !important; }
+[data-vt="theme"]::view-transition-old(root) { animation: none; }
+[data-vt="theme"]::view-transition-new(root) { animation: appear 180ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

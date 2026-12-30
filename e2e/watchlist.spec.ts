@@ -84,8 +84,8 @@ test("watch symbols without holding them", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Chips\s*2/ })).toBeVisible();
   await page.getByRole("link", { name: /Chips/ }).click();
   await expect(page.getByRole("row", { name: /^NVDA/ })).toBeVisible();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete list" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete this list" }).click();
   await expect(page.getByRole("link", { name: /Chips/ })).toHaveCount(0);
   await expect(page.getByText("3 symbols")).toBeVisible(); // primary list untouched
 

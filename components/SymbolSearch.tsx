@@ -8,6 +8,7 @@ import { searchCrypto } from "@/lib/market/crypto";
 import { searchIndexes } from "@/lib/market/indexes";
 import { searchListings, type Listing } from "@/lib/market/symbolSearch";
 import type { SymbolMatch } from "@/lib/market/types";
+import { Icon } from "./Icon";
 
 type Props = {
   onSelect: (symbol: string, name?: string) => void;
@@ -116,9 +117,10 @@ export function SymbolSearch({ onSelect, placeholder = "Search ticker or company
 
   return (
     <div className="search-box" style={width ? { width } : undefined}>
+      <Icon name="search" />
       <input
         id={inputId}
-        className="input mono"
+        className="input"
         value={q}
         placeholder={placeholder}
         onChange={(e) => {
@@ -134,6 +136,7 @@ export function SymbolSearch({ onSelect, placeholder = "Search ticker or company
         aria-expanded={shown.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-label={inputId ? undefined : placeholder}
         autoComplete="off"
         spellCheck={false}
       />
@@ -142,9 +145,9 @@ export function SymbolSearch({ onSelect, placeholder = "Search ticker or company
           {shown.map((r, i) => (
             <li key={r.symbol}>
               <button type="button" role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => prefetch && prefetchStock(r.symbol)} onClick={() => choose(r.symbol, r.name)}>
-                <span className="mono" style={{ minWidth: 64 }}>{r.symbol}</span>
-                <span className="faint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{r.name}</span>
-                {r.type && r.type !== "Stock" && <span className="faint mono" style={{ fontSize: 12 }}>{r.type}</span>}
+                <span className="name">{r.symbol}</span>
+                <span className="cap">{r.name}</span>
+                {r.type && r.type !== "Stock" && <span className="cap">{r.type}</span>}
               </button>
             </li>
           ))}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Footer } from "@/components/Footer";
+import { AuthPage } from "@/components/AuthPage";
 import { authClient } from "@/lib/auth/client";
 import { errorOf, requestFailure, resetRedirect, SENT_NOTICE } from "@/lib/auth/passwordReset";
 
@@ -25,25 +25,17 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="page" style={{ maxWidth: 520, paddingTop: 96 }}>
-      <div className="label">tickerquill</div>
-      <h1 className="display" style={{ marginTop: 12 }}>Reset password</h1>
-      <p className="serif muted" style={{ fontSize: 19, marginTop: 16 }}>
-        Enter the email you signed up with and we will send you a link to choose a new password.
-      </p>
-      <form onSubmit={submit} className="stack" style={{ marginTop: 24 }}>
+    <AuthPage title="Reset password" lede="Enter the email you signed up with and we will send you a link to choose a new password.">
+      <form onSubmit={submit} className="auth-form">
         <label className="field">
-          <span className="label">Email</span>
+          <span className="field-label">Email</span>
           <input className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <div className="row">
-          <button className="btn btn-primary" disabled={busy || !email.trim()}>{busy ? "Working" : "Send reset link"}</button>
-          <Link href="/login" className="btn-text">Back to sign in</Link>
-        </div>
+        <button className="btn btn-primary btn-full" disabled={busy || !email.trim()}>{busy ? "Working" : "Send reset link"}</button>
+        <div><Link href="/login" className="btn btn-quiet btn-start">Back to sign in</Link></div>
         {error && <div className="error" role="alert">{error}</div>}
-        {sent && <div className="card" role="status">{SENT_NOTICE}</div>}
+        {sent && <div role="status">{SENT_NOTICE}</div>}
       </form>
-      <div style={{ marginTop: 48 }}><Footer /></div>
-    </main>
+    </AuthPage>
   );
 }

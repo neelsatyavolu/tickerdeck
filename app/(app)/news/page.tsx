@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { PageGate } from "@/components/PageGate";
 import { usePortfolios } from "@/components/Portfolios";
-import { ErrorText, Seg } from "@/components/ui";
+import { ErrorText, Seg, Select } from "@/components/ui";
 import { useWatchlist } from "@/components/Watchlist";
 import { cachedApi } from "@/lib/client/api";
 import { timeAgo } from "@/lib/format";
@@ -22,7 +22,7 @@ const TABS = ["All", "For you", "Markets", "Deals"] as const;
 type Tab = (typeof TABS)[number];
 const ALL_SOURCES = "All sources";
 const ALL_STOCKS = "all";
-const SELECT_STYLE: React.CSSProperties = { width: "auto", padding: "4px 8px", fontSize: 13 };
+const PER_ROW = 4;
 
 /** A portfolio or watchlist the page can be narrowed to (indexes have no company news). */
 type Scope = { id: string; name: string; symbols: string[] };
@@ -54,7 +54,7 @@ function Tickers({ symbols, mine }: { symbols: string[]; mine: Set<string> }) {
   return (
     <div className="news-tickers">
       {shown.map((s) => (
-        <Link key={s} href={`/s/${encodeURIComponent(s)}`} className={mine.has(s) ? "mine" : undefined}>{s}</Link>
+        <Link key={s} href={`/s/${encodeURIComponent(s)}`} className={mine.has(s) ? "chip mine" : "chip"}>{s}</Link>
       ))}
     </div>
   );
@@ -66,41 +66,50 @@ function Lead({ item, mine }: { item: NewsItem; mine: Set<string> }) {
     <article className={`news-lead${src ? "" : " text"}`}>
       {src && <Photo item={item} src={src} onError={onError} lead />}
       <div>
-        <div className="label">{item.source} · {timeAgo(item.time)}</div>
+        <div className="cap">{item.source}, {timeAgo(item.time)}</div>
         <h2 className="news-lead-headline"><a href={item.url} target="_blank" rel="noopener noreferrer">{item.headline}</a></h2>
-        {item.summary && <p className="muted news-summary">{item.summary}</p>}
+        {item.summary && <p className="news-summary">{item.summary}</p>}
         <Tickers symbols={item.related ?? []} mine={mine} />
       </div>
     </article>
   );
 }
 
-/** A photo card when the story has a real photo; otherwise a text card with the summary. */
+/** A story in the grid: its photo, or just its words when the photo is missing or fails. */
 function Card({ item, mine }: { item: NewsItem; mine: Set<string> }) {
   const [src, onError] = useImage(item);
   return (
-    <article className={`news-card${src ? "" : " text"}`}>
+    <article className="news-card">
       {src && <Photo item={item} src={src} onError={onError} />}
-      <div className="label" style={src ? { marginTop: 12 } : undefined}>{item.source} · {timeAgo(item.time)}</div>
+      <div className="cap label">{item.source}, {timeAgo(item.time)}</div>
       <a className="news-card-headline" href={item.url} target="_blank" rel="noopener noreferrer">{item.headline}</a>
-      {!src && item.summary && <p className="muted news-card-summary">{item.summary}</p>}
+      {!src && item.summary && <p className="news-card-summary">{item.summary}</p>}
       <Tickers symbols={item.related ?? []} mine={mine} />
     </article>
   );
 }
 
+/** Stories with photos in full rows, then the rest as headlines, so no row is left ragged or half empty. */
 function Grid({ items, mine, empty = "No stories right now." }: { items: NewsItem[]; mine: Set<string>; empty?: string }) {
-  if (items.length === 0) return <div className="notice">{empty}</div>;
-  return <div className="news-grid">{items.map((n) => <Card key={n.url} item={n} mine={mine} />)}</div>;
+  if (items.length === 0) return <p className="cap">{empty}</p>;
+  const photos = items.filter((n) => n.image);
+  const inGrid = photos.slice(0, photos.length < PER_ROW ? 0 : photos.length - (photos.length % PER_ROW));
+  const rest = items.filter((n) => !inGrid.includes(n)).map((n) => ({ ...n, image: null }));
+  return (
+    <>
+      {inGrid.length > 0 && <div className="news-grid cascade">{inGrid.map((n) => <Card key={n.url} item={n} mine={mine} />)}</div>}
+      {rest.length > 0 && <ul className="two-up">{rest.map((n) => <li key={n.url}><Card item={n} mine={mine} /></li>)}</ul>}
+    </>
+  );
 }
 
 function Block({ title, items, mine, more, onMore }: { title: string; items: NewsItem[]; mine: Set<string>; more: number; onMore: () => void }) {
   if (items.length === 0) return null;
   return (
     <section className="section">
-      <div className="spread">
-        <h2 className="display">{title}</h2>
-        {more > items.length && <button className="btn-text" onClick={onMore}>All {more} →</button>}
+      <div className="section-head">
+        <h2 className="sect">{title}</h2>
+        {more > items.length && <button className="btn btn-quiet btn-edge" onClick={onMore}>All {more}</button>}
       </div>
       <Grid items={items} mine={mine} />
     </section>
@@ -160,15 +169,15 @@ export default function NewsPage() {
   ];
 
   return (
-    <PageGate title="news" steps={steps}>
-      <div className="dash-head">
+    <PageGate title="news" steps={steps} shape="cards">
+      <div className="page-head">
         <div>
-          <div className="label">Curated from Reuters, Bloomberg, CNBC, Yahoo Finance and more</div>
-          <h1 className="display" style={{ marginTop: 8 }}>News</h1>
+          <h1 className="title">News</h1>
+          <p className="cap">From Reuters, Bloomberg, CNBC, Yahoo Finance and more</p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row">
           {!scope && <Seg label="Section" value={tab} options={TABS} onChange={setTab} />}
-          <select className="input" style={SELECT_STYLE} aria-label="List" value={scope?.id ?? ALL_STOCKS} onChange={(e) => setScopeId(e.target.value)}>
+          <Select aria-label="List" value={scope?.id ?? ALL_STOCKS} onChange={(e) => setScopeId(e.target.value)}>
             <option value={ALL_STOCKS}>All my stocks</option>
             {portfolioScopes.length > 0 && (
               <optgroup label="Portfolios">
@@ -180,44 +189,47 @@ export default function NewsPage() {
                 {watchScopes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </optgroup>
             )}
-          </select>
-          <select className="input" style={SELECT_STYLE} aria-label="Source" value={activeSource} onChange={(e) => setSource(e.target.value)}>
+          </Select>
+          <Select aria-label="Source" value={activeSource} onChange={(e) => setSource(e.target.value)}>
             {sources.map((s) => <option key={s}>{s}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
       {current?.error && <ErrorText error={current.error} />}
-      {!current && <div className="notice" style={{ marginTop: 24 }}>Loading stories…</div>}
+      {!current && <div className="block-loading mt-32" style={{ height: 320 }} role="status" aria-label="Loading stories" />}
 
-      {scope && scoped && (
-        <div style={{ marginTop: 24 }}>
-          {scope.symbols.length > NEWS_MAX_SYMBOLS && (
-            <div className="label" style={{ marginBottom: 16 }}>Company news for the first {NEWS_MAX_SYMBOLS} of {scope.symbols.length} stocks in {scope.name}</div>
-          )}
-          <Grid items={pick(scoped)} mine={highlight} empty="No stories for this list right now." />
-        </div>
-      )}
-      {feeds && !scope && tab === "All" && (
-        <>
-          {lead && <Lead item={lead} mine={mine} />}
-          <Block title="Top stories" items={pictured(top.filter((n) => n !== lead)).slice(0, 8)} more={top.length} mine={mine} onMore={() => setTab("Markets")} />
-          {mine.size === 0 ? (
-            <section className="section">
-              <h2 className="display">For you</h2>
-              <div className="notice" style={{ marginTop: 12 }}>Hold or watch a few stocks and their news shows up here.</div>
-            </section>
-          ) : (
-            <Block title="Your stocks" items={pictured(forYou).slice(0, 8)} more={forYou.length} mine={mine} onMore={() => setTab("For you")} />
-          )}
-          <Block title="Deals" items={pictured(deals).slice(0, 4)} more={deals.length} mine={mine} onMore={() => setTab("Deals")} />
-        </>
-      )}
-      {feeds && !scope && tab !== "All" && (
-        <div style={{ marginTop: 24 }}>
-          <Grid items={tab === "For you" ? forYou : tab === "Markets" ? top : deals} mine={mine} />
-        </div>
-      )}
+      {/* Keyed by what is chosen, so a switch brings the new stories in instead of swapping them under the pointer. */}
+      <div key={scope?.id ?? tab} className="switched">
+        {scope && scoped && (
+          <div className="mt-32">
+            {scope.symbols.length > NEWS_MAX_SYMBOLS && (
+              <p className="cap" style={{ marginBottom: 16 }}>Company news for the first {NEWS_MAX_SYMBOLS} of {scope.symbols.length} stocks in {scope.name}</p>
+            )}
+            <Grid items={pick(scoped)} mine={highlight} empty="No stories for this list right now." />
+          </div>
+        )}
+        {feeds && !scope && tab === "All" && (
+          <>
+            {lead && <Lead item={lead} mine={mine} />}
+            <Block title="Top stories" items={pictured(top.filter((n) => n !== lead)).slice(0, 8)} more={top.length} mine={mine} onMore={() => setTab("Markets")} />
+            {mine.size === 0 ? (
+              <section className="section">
+                <h2 className="sect">For you</h2>
+                <p style={{ marginTop: 4 }}>Hold or watch a few stocks and their news shows up here.</p>
+              </section>
+            ) : (
+              <Block title="Your stocks" items={pictured(forYou).slice(0, 8)} more={forYou.length} mine={mine} onMore={() => setTab("For you")} />
+            )}
+            <Block title="Deals" items={pictured(deals).slice(0, 4)} more={deals.length} mine={mine} onMore={() => setTab("Deals")} />
+          </>
+        )}
+        {feeds && !scope && tab !== "All" && (
+          <div className="mt-32">
+            <Grid items={tab === "For you" ? forYou : tab === "Markets" ? top : deals} mine={mine} />
+          </div>
+        )}
+      </div>
     </PageGate>
   );
 }

@@ -46,6 +46,11 @@ export function fillRow(widths: number[]): PanelWidth[] | null {
   return best ? (best as { widths: PanelWidth[] }).widths : null;
 }
 
+/** The first panel of the row that holds `id`. */
+export function rowStart(panels: Panel[], id: string | null): string | undefined {
+  return rows(panels).find((row) => row.some((p) => p.id === id))?.[0].id;
+}
+
 /** Make every row span the full width, without reordering anything. */
 export function tidyLayout(panels: Panel[]): Panel[] {
   return rows(panels).flatMap((row) => {

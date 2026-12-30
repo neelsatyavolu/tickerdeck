@@ -79,30 +79,30 @@ export function HoldingForm({ kind, initial, fixedSymbol, submitLabel, onSubmit,
       <div className="form-grid">
         {!initial && !fixedSymbol && (
           <div className="field">
-            <label className="label" htmlFor="holding-symbol">Symbol</label>
+            <label className="field-label" htmlFor="holding-symbol">Symbol</label>
             <SymbolSearch key={resetCount} inputId="holding-symbol" keepValue width="100%" placeholder="AAPL" onSelect={(s) => setSymbol(s)} />
           </div>
         )}
         <label className="field">
-          <span className="label">Shares</span>
-          <input className="input num" inputMode="decimal" value={sharesText} onChange={(e) => setShares(e.target.value)} placeholder="10" />
+          <span className="field-label">Shares</span>
+          <input className="input" inputMode="decimal" value={sharesText} onChange={(e) => setShares(e.target.value)} placeholder="10" />
         </label>
         <label className="field">
-          <span className="label">Cost / share</span>
-          <input className="input num" inputMode="decimal" value={cost} onChange={(e) => { setCost(e.target.value); setCostTouched(true); }} placeholder="0.00" />
+          <span className="field-label">Cost / share</span>
+          <input className="input" inputMode="decimal" value={cost} onChange={(e) => { setCost(e.target.value); setCostTouched(true); }} placeholder="0.00" />
         </label>
         <label className="field">
-          <span className="label">Bought</span>
-          <input className="input num" type="date" value={boughtAt} onChange={(e) => setBoughtAt(e.target.value)} />
+          <span className="field-label">Bought</span>
+          <input className="input" type="date" value={boughtAt} onChange={(e) => setBoughtAt(e.target.value)} />
         </label>
         <label className="field">
-          <span className="label">Note</span>
+          <span className="field-label">Note</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </label>
       </div>
       <div className="row">
         <button className="btn btn-primary" disabled={busy || !symbol}>{busy ? "Saving" : submitLabel}</button>
-        {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
+        {onCancel && <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>}
       </div>
       <ErrorText error={error} />
     </form>

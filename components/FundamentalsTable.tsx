@@ -7,6 +7,7 @@ import { cachedApi } from "@/lib/client/api";
 import { prefetchStock } from "@/lib/client/prefetch";
 import { pct, plainPct, priceOf, tone, usd } from "@/lib/format";
 import { yahooUrl } from "@/lib/links";
+import { Icon } from "./Icon";
 
 type Row = {
   symbol: string;
@@ -47,23 +48,23 @@ export function FundamentalsTable({ symbols, onReady }: { symbols: string[]; onR
     if (ready) onReady?.();
   }, [ready, onReady]);
 
-  if (!ready) return <div className="notice">Loading fundamentals<span className="caret" aria-hidden="true" /></div>;
+  if (!ready) return <div className="block-loading" style={{ height: 44 * (symbols.length + 1) }} role="status" aria-label="Loading fundamentals" />;
   if (data?.error) return <div className="error">{data.error}</div>;
   const bySymbol = new Map((data?.rows ?? []).map((r) => [r.symbol, r]));
 
   return (
     <div className="table-wrap">
-      <table className="data">
+      <table className="data reflow unsorted">
         <thead>
           <tr>
             <th scope="col">Company</th>
-            <th scope="col" className="left">Ticker</th>
             <th scope="col" className="left">Exchange</th>
             <th scope="col">Last price</th>
             <th scope="col">Today</th>
-            <th scope="col">52-wk range</th>
-            <th scope="col">Volume / avg volume</th>
-            <th scope="col">Dividend / yield</th>
+            <th scope="col">52-week range</th>
+            <th scope="col">Volume</th>
+            <th scope="col">Average volume</th>
+            <th scope="col">Dividend</th>
             <th scope="col">P/E</th>
           </tr>
         </thead>
@@ -77,18 +78,21 @@ export function FundamentalsTable({ symbols, onReady }: { symbols: string[]; onR
             const money = (n: number | null) => priceOf(s, n);
             return (
               <tr key={s}>
-                <td style={{ whiteSpace: "normal", minWidth: 160, fontFamily: "var(--sans)" }}>{r?.name ?? "—"}</td>
-                <td className="left">
-                  <Link href={`/s/${encodeURIComponent(s)}`} onMouseEnter={() => prefetchStock(s)} style={{ fontWeight: 500 }}>{s}</Link>
-                  <a href={yahooUrl(s)} target="_blank" rel="noopener noreferrer" className="faint" style={{ marginLeft: 8, fontSize: 12 }} aria-label={`${s} on Yahoo Finance`}>↗</a>
+                <td className="lead-name">
+                  <span className="symbol">
+                    <Link className="name" href={`/s/${encodeURIComponent(s)}`} onMouseEnter={() => prefetchStock(s)}>{s}</Link>
+                    <a href={yahooUrl(s)} target="_blank" rel="noopener noreferrer" className="out" aria-label={`${s} on Yahoo Finance`} title="Yahoo Finance"><Icon name="out" /></a>
+                  </span>
+                  {r?.name && <div className="cap subname">{r.name}</div>}
                 </td>
-                <td className="left">{r?.exchange ?? "—"}</td>
-                <td>{money(price)}</td>
-                <td className={tone(change)}>{pct(change)}</td>
-                <td>{r?.low52 != null && r?.high52 != null ? `${money(r.low52)} – ${money(r.high52)}` : "—"}</td>
-                <td>{shares(r?.volume ?? null)} / {shares(r?.avgVolume ?? null)}</td>
-                <td>{r?.annualDividend ? `${usd(r.annualDividend, { digits: 2 })} / ${plainPct(r.dividendYield, 2)}` : r && !s.startsWith("^") ? "None" : "—"}</td>
-                <td>{r?.peTTM != null ? r.peTTM.toFixed(2) : "—"}</td>
+                <td className="left" data-label="Exchange">{r?.exchange ?? "—"}</td>
+                <td className="lead-figure">{money(price)}</td>
+                <td className={tone(change)} data-label="Today">{pct(change)}</td>
+                <td data-label="52-week range">{r?.low52 != null && r?.high52 != null ? `${money(r.low52)} – ${money(r.high52)}` : "—"}</td>
+                <td data-label="Volume">{shares(r?.volume ?? null)}</td>
+                <td data-label="Avg volume">{shares(r?.avgVolume ?? null)}</td>
+                <td data-label="Dividend">{r?.annualDividend ? <>{usd(r.annualDividend, { digits: 2 })} <span className="mute">{plainPct(r.dividendYield, 2)}</span></> : r && !s.startsWith("^") ? "None" : "—"}</td>
+                <td data-label="P/E">{r?.peTTM != null ? r.peTTM.toFixed(2) : "—"}</td>
               </tr>
             );
           })}

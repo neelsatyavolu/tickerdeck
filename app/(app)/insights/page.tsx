@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageGate } from "@/components/PageGate";
 import { usePortfolios } from "@/components/Portfolios";
+import { Working } from "@/components/Icon";
+import { useShuffle } from "@/components/motion";
 import { ErrorText, Seg } from "@/components/ui";
 import { useWatchlist } from "@/components/Watchlist";
 import { INSIGHT_CATEGORIES, isStale, type Insight, type InsightSet } from "@/lib/ai/insights";
@@ -32,27 +34,36 @@ async function loadStatus(): Promise<Status> {
   }
 }
 
-function Card({ insight, mine }: { insight: Insight; mine: Set<string> }) {
+const DOT: Record<Insight["tone"], string> = { up: "dot ok", down: "dot err", neutral: "dot" };
+
+function Finding({ insight, mine }: { insight: Insight; mine: Set<string> }) {
+  const { symbols, sources } = insight;
   return (
     <article className="insight-card">
-      <div className="label insight-kind">
-        <span className={`insight-dot ${insight.tone}`} role="img" aria-label={TONE_LABEL[insight.tone]} />
+      <div className="insight-kind cap">
+        <span className={DOT[insight.tone]} role="img" aria-label={TONE_LABEL[insight.tone]} />
         {insight.category}
       </div>
-      <h2 className="insight-title">{insight.title}</h2>
-      <p className="insight-body">{insight.body}</p>
-      {insight.symbols.length > 0 && (
-        <div className="news-tickers">
-          {insight.symbols.map((s) => (
-            <Link key={s} href={`/s/${encodeURIComponent(s)}`} className={mine.has(s) ? "mine" : undefined}>{s}</Link>
-          ))}
-        </div>
-      )}
-      {insight.sources.length > 0 && (
-        <div className="insight-sources">
-          {insight.sources.map((s) => (
-            <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">{s.title ?? hostOf(s.url)}</a>
-          ))}
+      <div>
+        <h2>{insight.title}</h2>
+        <p>{insight.body}</p>
+      </div>
+      {(symbols.length > 0 || sources.length > 0) && (
+        <div>
+          {symbols.length > 0 && (
+            <div className="news-tickers">
+              {symbols.map((s) => (
+                <Link key={s} href={`/s/${encodeURIComponent(s)}`} className={mine.has(s) ? "chip mine" : "chip"}>{s}</Link>
+              ))}
+            </div>
+          )}
+          {sources.length > 0 && (
+            <div className="insight-sources">
+              {sources.map((s) => (
+                <a key={s.url} className="link" href={s.url} target="_blank" rel="noopener noreferrer">{s.title ?? hostOf(s.url)}</a>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </article>
@@ -129,22 +140,20 @@ export default function InsightsPage() {
     { label: "Saved insights", done: saved !== null && status !== null },
   ];
 
+  const list = useShuffle<HTMLUListElement>(shown.map((x) => x.title).join("|"));
+
   return (
     <PageGate title="insights" steps={steps}>
-      <div className="dash-head">
+      <div className="page-head">
         <div>
-          <div className="label">
+          <h1 className="title">AI insights</h1>
+          <p className="cap">
             {set ? `Written ${timeAgo(Date.parse(set.generated_at))} by ${PROVIDER_LABEL[set.provider]} (${set.model})` : "Written by your ChatGPT or Grok subscription"}
-          </div>
-          <h1 className="display" style={{ marginTop: 8 }}>AI insights</h1>
+          </p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          {filters.length > 2 && (
-            <div className="insight-filters">
-              <Seg label="Category" value={active} options={filters} onChange={setFilter} />
-            </div>
-          )}
-          <button type="button" className="btn btn-ghost" onClick={generate} disabled={busy || !canWrite}>
+        <div className="row">
+          {filters.length > 2 && <Seg label="Category" value={active} options={filters} onChange={setFilter} />}
+          <button type="button" className={set ? "btn btn-secondary" : "btn btn-primary"} onClick={generate} disabled={busy || !canWrite}>
             {busy ? "Writing…" : set ? "Refresh" : "Write insights"}
           </button>
         </div>
@@ -152,26 +161,32 @@ export default function InsightsPage() {
 
       <ErrorText error={error} />
       {busy && (
-        <div className="notice" role="status" style={{ marginTop: 24 }}>
-          Reading your holdings and the market. This usually takes about a minute{set ? "; the insights below stay until the new ones are ready" : ""}.
+        <div role="status" className="mt-24">
+          <Working>Reading your holdings and the market. This usually takes about a minute{set ? ", and these insights stay until the new ones are ready" : ""}.</Working>
         </div>
       )}
       {status && !provider && (
-        <div className="notice" style={{ marginTop: 24 }}>
-          Insights are written with your own ChatGPT or Grok subscription. <Link href="/settings" style={{ color: "var(--accent)" }}>Connect one in Settings</Link>{set ? " to refresh them." : " to get started."}
-        </div>
+        <p className="mt-24 measure">
+          Insights are written with your own ChatGPT or Grok subscription. <Link className="link" href="/settings">Connect one in Settings</Link>{set ? " to refresh them." : " to get started."}
+        </p>
       )}
       {ready && provider && mine.size === 0 && (
-        <div className="notice" style={{ marginTop: 24 }}>Hold or watch a few stocks and insights about them show up here.</div>
+        <p className="mt-24 measure">Hold or watch a few stocks and insights about them show up here.</p>
+      )}
+
+      {ready && provider && mine.size > 0 && !set && !busy && (
+        <div className="empty">
+          <p>A short read on what you hold and watch: what moved, why, and what to look at next. Writing it usually takes about a minute.</p>
+        </div>
       )}
 
       {shown.length > 0 && (
-        <div className="grid-cells insight-grid">
-          {shown.map((insight) => <Card key={`${insight.category}:${insight.title}`} insight={insight} mine={mine} />)}
-        </div>
+        <ul className="insight-list mt-16 cascade" ref={list}>
+          {shown.map((insight) => <li key={`${insight.category}:${insight.title}`} data-key={insight.title}><Finding insight={insight} mine={mine} /></li>)}
+        </ul>
       )}
       {set && (
-        <p className="notice" style={{ marginTop: 24, maxWidth: 680 }}>
+        <p className="cap measure mt-24">
           An AI model wrote these from your portfolio data, market data and web pages. It can get things wrong, and none of this is financial advice.
         </p>
       )}

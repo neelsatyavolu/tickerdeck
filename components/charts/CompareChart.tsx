@@ -3,13 +3,14 @@
 import { niceTicks, scale } from "@/lib/chart";
 import { pct, shortDate, tone } from "@/lib/format";
 import type { PricePoint } from "@/lib/market/types";
+import { clampTip } from "./clampTip";
 import { useDragMeasure } from "./useDragMeasure";
 import { useWidth } from "./useWidth";
 
 type Series = { symbol: string; points: PricePoint[] };
 
-const PAD = { top: 12, right: 88, bottom: 24, left: 48 };
-const MIN_LABEL_GAP = 13;
+const PAD = { top: 12, right: 104, bottom: 26, left: 48 };
+const MIN_LABEL_GAP = 17;
 
 const colorOf = (i: number) => `var(--series-${(i % 8) + 1})`;
 
@@ -56,7 +57,7 @@ export function CompareChart({ series, height = 260 }: { series: Series[]; heigh
   const x = scale(dates[0] ?? 0, dates[dates.length - 1] ?? 1, PAD.left, width - PAD.right);
   const xs = dates.map(x);
   const { hover, anchor, measuring, handlers } = useDragMeasure(xs);
-  if (usable.length === 0) return <div className="notice">No history to compare.</div>;
+  if (usable.length === 0) return <p className="cap">No history to compare.</p>;
 
   const all = lines.flatMap((l) => l.values.filter((v): v is number => v !== null));
   const ticks = niceTicks(Math.min(0, ...all), Math.max(0, ...all), 4);
@@ -90,10 +91,9 @@ export function CompareChart({ series, height = 260 }: { series: Series[]; heigh
           role="img"
           aria-label={`Change since ${shortDate(dates[0])}: ${lines.map((l, i) => `${l.symbol} ${pct(finals[i], 1)}`).join(", ")}`}
           {...handlers}
-          style={{ cursor: "crosshair" }}
         >
           <g className="grid">
-            {ticks.map((t) => <line key={t} x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} style={t === 0 ? { stroke: "var(--border-strong)" } : undefined} />)}
+            {ticks.map((t) => <line key={t} x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} style={t === 0 ? { stroke: "var(--line-strong)" } : undefined} />)}
           </g>
           <g className="axis">
             {ticks.map((t) => <text key={t} x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{`${t > 0 ? "+" : ""}${Math.round(t * 100)}%`}</text>)}
@@ -101,56 +101,50 @@ export function CompareChart({ series, height = 260 }: { series: Series[]; heigh
             <text x={width - PAD.right} y={height - 6} textAnchor="end">{shortDate(dates[dates.length - 1])}</text>
           </g>
           {lines.map((l, i) => (
-            <path key={l.symbol} d={path(l.values)} fill="none" stroke={colorOf(i)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" opacity={hover === null ? 1 : 0.9} />
+            <path key={l.symbol} d={path(l.values)} fill="none" stroke={colorOf(i)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ))}
           <g className="axis">
             {lines.map((l, i) => (
-              <text key={l.symbol} x={width - PAD.right + 8} y={labelY.get(i)} dy="0.32em" style={{ fill: "var(--fg)" }}>
-                <tspan style={{ fill: colorOf(i) }}>■ </tspan>
-                {l.symbol} {pct(finals[i], 0)}
-              </text>
+              <g key={l.symbol}>
+                <circle cx={width - PAD.right + 12} cy={labelY.get(i)} r={4} fill={colorOf(i)} />
+                <text className="on" x={width - PAD.right + 22} y={labelY.get(i)} dy="0.32em">{l.symbol} {pct(finals[i], 0)}</text>
+              </g>
             ))}
           </g>
           {span && (
             <g aria-hidden="true">
-              <rect x={xs[span.lo]} y={PAD.top} width={Math.max(1, xs[span.hi] - xs[span.lo])} height={height - PAD.bottom - PAD.top} fill="var(--fg)" opacity={0.06} />
-              <line x1={xs[span.lo]} x2={xs[span.lo]} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--border-strong)" />
-              <line x1={xs[span.hi]} x2={xs[span.hi]} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--border-strong)" />
+              <rect x={xs[span.lo]} y={PAD.top} width={Math.max(1, xs[span.hi] - xs[span.lo])} height={height - PAD.bottom - PAD.top} fill="var(--tint)" />
+              <line x1={xs[span.lo]} x2={xs[span.lo]} y1={PAD.top} y2={height - PAD.bottom} className="rule" />
+              <line x1={xs[span.hi]} x2={xs[span.hi]} y1={PAD.top} y2={height - PAD.bottom} className="rule" />
             </g>
           )}
-          {!span && hover !== null && <line x1={xs[hover]} x2={xs[hover]} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--border-strong)" />}
+          {!span && hover !== null && <line x1={xs[hover]} x2={xs[hover]} y1={PAD.top} y2={height - PAD.bottom} className="rule" />}
         </svg>
-        {anchor === null && hover !== null && <div className="chart-hint" aria-hidden="true">drag to measure</div>}
         {span && (
-          <div className="tooltip measure-tip" style={{ left: (xs[span.lo] + xs[span.hi]) / 2, top: PAD.top + 4 }} role="status">
+          <div className="tooltip measure-tip" style={{ left: clampTip((xs[span.lo] + xs[span.hi]) / 2, width, 90), top: PAD.top }} role="status">
             <div className="t-label">{shortDate(dates[span.lo])} → {shortDate(dates[span.hi])}</div>
             {spanChanges(lines, span.lo, span.hi)
               .sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity))
               .map((c) => (
-                <div key={c.symbol}>
-                  <span style={{ color: colorOf(c.i) }}>■</span> {c.symbol} <span className={tone(c.change)}>{pct(c.change, 1)}</span>
+                <div key={c.symbol} className="t-row">
+                  <span className="sw" style={{ background: colorOf(c.i) }} />{c.symbol}<span className={tone(c.change)}>{pct(c.change, 1)}</span>
                 </div>
               ))}
           </div>
         )}
         {!span && hover !== null && (
-          <div className="tooltip" style={{ left: xs[hover], top: PAD.top + 40 }}>
+          <div className="tooltip" style={{ left: clampTip(xs[hover], width, 80), top: PAD.top }}>
             <div className="t-label">{shortDate(dates[hover])}</div>
             {lines
               .map((l, i) => ({ l, i, v: l.values[hover] }))
               .sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity))
               .map(({ l, i, v }) => (
-                <div key={l.symbol}>
-                  <span style={{ color: colorOf(i) }}>■</span> {l.symbol} {pct(v, 1)}
+                <div key={l.symbol} className="t-row">
+                  <span className="sw" style={{ background: colorOf(i) }} />{l.symbol}<span>{pct(v, 1)}</span>
                 </div>
               ))}
           </div>
         )}
-      </div>
-      <div className="legend" aria-hidden="true">
-        {lines.map((l, i) => (
-          <span key={l.symbol}><span className="sw" style={{ background: colorOf(i), height: 3 }} />{l.symbol}</span>
-        ))}
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ test("dashboards from layouts, with editable panels", async ({ page }) => {
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboards" }).click();
   await expect(page.getByRole("heading", { name: "Dashboards", exact: true })).toBeVisible();
-  await page.locator(".grid-cells > div").filter({ hasText: "Market overview" }).getByRole("button", { name: "Use this layout" }).click();
+  await page.locator(".layout-row").filter({ hasText: "Market overview" }).getByRole("button", { name: "Use this layout" }).click();
 
   await expect(page.getByRole("heading", { name: "Market overview" })).toBeVisible({ timeout: 30_000 });
   const indexes = page.getByRole("region", { name: "Indexes", exact: true });
@@ -53,7 +53,7 @@ test("dashboards from layouts, with editable panels", async ({ page }) => {
 
   // Deep-dive layout for a specific ticker.
   await page.goto("/d");
-  const deepDive = page.locator(".grid-cells > div").filter({ hasText: "Single-stock deep dive" });
+  const deepDive = page.locator(".layout-row").filter({ hasText: "Single-stock deep dive" });
   await deepDive.getByPlaceholder("Pick a ticker").fill("DHT");
   await page.getByRole("option", { name: /^DHT/ }).first().click();
   await deepDive.getByRole("button", { name: "Create", exact: true }).click();
@@ -72,8 +72,8 @@ test("dashboards from layouts, with editable panels", async ({ page }) => {
     await page.goto("/d");
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete dashboard" }).click();
     await expect(page.getByRole("heading", { name: "Dashboards", exact: true })).toBeVisible();
   }
   await expect(page.getByText("0 dashboards")).toBeVisible();

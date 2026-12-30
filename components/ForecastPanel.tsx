@@ -6,7 +6,7 @@ import { HORIZONS, type Forecast, type Horizon } from "@/lib/forecast/montecarlo
 import { plainPct, points, usd } from "@/lib/format";
 import { FanChart } from "./charts/FanChart";
 import type { SeriesPoint } from "./charts/LineChart";
-import { ErrorText, Seg, Tile } from "./ui";
+import { ErrorText, Seg, Stat } from "./ui";
 
 type Exposure = { symbol: string; value: number };
 
@@ -51,7 +51,7 @@ export function ForecastPanel({ exposures, runKey, history, onAskOutlook, onSett
     };
   }, [horizon, runKey, ready]);
 
-  // Keep the previous chart visible (dimmed) while a new horizon runs.
+  // Keep the previous chart visible while a new horizon runs.
   const loading = result?.id !== id;
   const settled = ready && !loading;
   useEffect(() => {
@@ -66,27 +66,29 @@ export function ForecastPanel({ exposures, runKey, history, onAskOutlook, onSett
   return (
     <div className="stack">
       <div className="spread">
-        <Seg label="Forecast horizon" value={horizon} options={HORIZON_KEYS} onChange={setHorizon} />
-        {onAskOutlook && <button className="btn btn-ghost" onClick={onAskOutlook}>AI outlook</button>}
+        <Seg label="Forecast horizon" value={horizon} options={HORIZON_KEYS} onChange={setHorizon} format={(h) => h.toUpperCase()} />
+        {onAskOutlook && <button className="btn btn-secondary" onClick={onAskOutlook}>AI outlook</button>}
       </div>
       {!ready ? (
-        <div className="notice">Forecasts appear once there are priced holdings with shares.</div>
+        <p className="cap">Forecasts appear once there are priced holdings with shares.</p>
       ) : error ? (
         <ErrorText error={error} />
       ) : !forecast ? (
-        <div className="notice">Simulating<span className="caret" aria-hidden="true" /></div>
+        <div className="block-loading" style={{ height: 372 }} role="status" aria-label="Simulating" />
       ) : (
-        <div style={{ opacity: loading ? 0.5 : 1, transition: "opacity 150ms" }}>
+        <div aria-busy={loading}>
           <FanChart history={tail} forecast={forecast} money={money} />
-          <div className="grid-cells cols-4" style={{ marginTop: 16 }}>
-            <Tile label={`Median in ${HORIZON_LABEL[horizon]}`} value={fmt(forecast.end.p50)} sub={plainPct(forecast.end.p50 / forecast.start - 1)} />
-            <Tile label="90% range" value={<span className="num" style={{ fontSize: 17 }}>{fmt(forecast.end.p5, 0)} – {fmt(forecast.end.p95, 0)}</span>} />
-            <Tile label="Chance of gain" value={plainPct(forecast.probGain, 0)} />
-            <Tile label="Annual volatility" value={plainPct(forecast.annualVol, 0)} />
+          <div className="forecast-foot">
+          <div className="figures">
+            <Stat label={`Median in ${HORIZON_LABEL[horizon]}`} value={fmt(forecast.end.p50)} sub={plainPct(forecast.end.p50 / forecast.start - 1)} />
+            <Stat label="90% range" value={`${fmt(forecast.end.p5, 0)} – ${fmt(forecast.end.p95, 0)}`} sub="5th to 95th percentile" />
+            <Stat label="Chance of gain" value={plainPct(forecast.probGain, 0)} sub={`After ${HORIZON_LABEL[horizon]}`} />
+            <Stat label="Volatility" value={plainPct(forecast.annualVol, 0)} sub="Per year" />
           </div>
-          <p className="notice" style={{ marginTop: 8 }}>
-            {forecast.paths.toLocaleString()} simulated paths resampling {forecast.sampleDays} trading days of returns, with the median assumed to grow {plainPct(forecast.annualDrift, 0)}/yr. This shows a range based on past volatility. It is not a prediction.
+          <p className="cap">
+            {forecast.paths.toLocaleString()} simulated paths resampling {forecast.sampleDays} trading days of returns, with the median assumed to grow {plainPct(forecast.annualDrift, 0)} a year. This shows a range based on past volatility. It is not a prediction.
           </p>
+          </div>
         </div>
       )}
     </div>

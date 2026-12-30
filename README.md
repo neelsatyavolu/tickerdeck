@@ -22,7 +22,7 @@ Personal stock and portfolio tracker. It covers:
   - Coinbase Exchange (`lib/market/coinbase.ts`): crypto quotes and daily history. Official, and needs no key.
   - Yahoo Finance (`lib/market/yahoo.ts`): fallback for history and targets only. It rate-limits cloud hosts (429 from Vercel), so Nasdaq is tried first (`lib/market/sources.ts`). Nasdaq's and Yahoo's endpoints are both unofficial.
   - Every stock page links out to the matching Yahoo Finance pages.
-- **Design:** Machine & Ink: warm ink-black, Geist / Geist Mono / Newsreader, one blue accent, flat with sharp corners.
+- **Design:** Ledger, described in [DESIGN.md](DESIGN.md): warm off-black or paper, Geist, ink buttons with one blue accent, borderless cards, one spring for all movement. Styles are in `app/styles`.
 
 ## Setup
 

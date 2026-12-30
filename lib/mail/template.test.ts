@@ -36,7 +36,7 @@ describe("renderEmail", () => {
 
   it("keeps the approved palette and never uses pure black or white", () => {
     const { html } = renderEmail(copy);
-    for (const color of ["#0E0E0D", "#F2F0EA", "#A9A8A3", "#757470", "#252523", "#4C8DFF"]) expect(html).toContain(color);
+    for (const color of ["#0E0E0D", "#F2F0EA", "#A9A8A3", "#8B8A85", "#1A1A18", "#4C8DFF"]) expect(html).toContain(color);
     expect(html).not.toMatch(/#000000|#000;|#fff;|#ffffff/i);
   });
 

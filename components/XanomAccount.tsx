@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Icon } from "./Icon";
 import { isSuccess, xanomMessage } from "@/lib/xanom/messages";
 
 type Status = { linked: boolean; email: string | null; manageUrl: string };
@@ -39,28 +40,32 @@ function XanomAccountInner() {
   const message = xanomMessage(result);
 
   return (
-    <div className="stack" style={{ marginTop: 16 }}>
+    <>
       {status?.linked ? (
-        <div className="row">
-          <span>Signed in with Xanom · <span className="mono">{status.email}</span></span>
-          <a className="btn-text" href={status.manageUrl} target="_blank" rel="noopener noreferrer">
-            Manage at accounts.xanom.co <span aria-hidden="true">↗</span>
+        <div className="setting-row">
+          <div>
+            <div className="name">Xanom account</div>
+            <p className="cap">Signed in as {status.email}</p>
+          </div>
+          <a className="btn btn-secondary" href={status.manageUrl} target="_blank" rel="noopener noreferrer">
+            Manage at accounts.xanom.co<Icon name="out" />
           </a>
         </div>
       ) : status ? (
-        <>
-          <p className="serif muted" style={{ fontSize: 17, maxWidth: "62ch", margin: 0 }}>
-            A Xanom account signs you in to TickerQuill and the other Xanom apps with one click. Your email and password keep working.
-          </p>
-          <div className="row">
-            <a className="btn btn-primary" href="/api/xanom/start?intent=convert&return=/settings">Convert to Xanom account</a>
-            <a className="btn btn-ghost" href="/api/xanom/start?intent=link&return=/settings">Link an existing Xanom account</a>
+        <div className="setting-row">
+          <div>
+            <div className="name">Xanom account</div>
+            <p className="cap">Signs you in to tickerquill and the other Xanom apps with one click. Your email and password keep working.</p>
           </div>
-        </>
+          <div className="row">
+            <a className="btn btn-secondary" href="/api/xanom/start?intent=convert&return=/settings">Convert to Xanom account</a>
+            <a className="btn btn-quiet" href="/api/xanom/start?intent=link&return=/settings">Link an existing Xanom account</a>
+          </div>
+        </div>
       ) : failed ? (
-        <p className="muted" style={{ margin: 0 }}>Couldn&apos;t load your Xanom status.</p>
+        <div className="setting-row"><p className="cap">Couldn&apos;t load your Xanom status.</p></div>
       ) : null}
-      {message && <div className={isSuccess(result) ? "card" : "error"} role={isSuccess(result) ? "status" : "alert"}>{message}</div>}
-    </div>
+      {message && <div className={isSuccess(result) ? "mt-16" : "error"} role={isSuccess(result) ? "status" : "alert"}>{message}</div>}
+    </>
   );
 }

@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pct, points, signedUsd, timeAgo, tone } from "@/lib/format";
 import { session } from "@/lib/marketHours";
+import { Icon } from "./Icon";
 import { useFeedStatus } from "./LivePrices";
+import { useGlide } from "./motion";
 
-export function Tile({ label, value, sub, subTone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; subTone?: string }) {
+/** A label with its figure. `lead` is the one the screen is about. */
+export function Stat({ label, value, valueTone, sub, subTone, lead }: { label: string; value: React.ReactNode; valueTone?: string; sub?: React.ReactNode; subTone?: string; lead?: boolean }) {
   return (
-    <div className="tile">
-      <div className="label">{label}</div>
-      <div className="value">{value}</div>
+    <div className={lead ? "stat lead" : "stat"}>
+      <div className="cap">{label}</div>
+      <div className={`${lead ? "figure" : "value"} ${valueTone ?? ""}`}>{value}</div>
       {sub !== undefined && <div className={`sub ${subTone ?? ""}`}>{sub}</div>}
     </div>
   );
@@ -43,49 +46,112 @@ export function FeedBadge() {
   const trading = status === "live";
 
   let text: string;
-  let dot = "";
+  let live = false;
   let title: string;
   if (s === "regular") {
     if (status === "offline") {
-      text = "updates every min";
+      text = "Updates every minute";
       title = "Live stream disconnected; prices refresh every minute.";
     } else if (trading) {
-      text = "live";
-      dot = "live";
+      text = "Live";
+      live = true;
       title = lastTrade ? `Last trade ${timeAgo(lastTrade)}` : "Streaming trades";
     } else {
-      text = status === "connecting" ? "connecting" : "market quiet";
+      text = status === "connecting" ? "Connecting" : "Market quiet";
       title = "Connected; no recent trades.";
     }
   } else if ((s === "pre" || s === "after") && trading) {
-    text = s === "pre" ? "pre-market" : "after hours";
+    text = s === "pre" ? "Pre-market" : "After hours";
     title = `Extended-hours trading${lastTrade ? `; last trade ${timeAgo(lastTrade)}` : ""}. Regular session is 9:30 AM–4:00 PM ET.`;
   } else {
-    text = "market closed";
+    text = "Market closed";
     title = "Showing the last prices. Regular session is 9:30 AM–4:00 PM ET, Monday to Friday.";
   }
 
   return (
     <span className="status" title={title} aria-live="polite">
-      <span className={`dot ${dot}`} />
+      <span className={`dot ${live ? "ok" : ""}`} />
       {text}
-      {dot === "live" && <span className="caret" aria-hidden="true" />}
     </span>
   );
 }
 
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: readonly T[]; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ value, options, onChange, label, format }: { value: T; options: readonly T[]; onChange: (v: T) => void; label: string; format?: (v: T) => string }) {
+  const ref = useGlide<HTMLDivElement>();
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className="seg glide" role="group" aria-label={label} ref={ref}>
       {options.map((o) => (
-        <button key={o} type="button" aria-pressed={o === value} onClick={() => onChange(o)}>
-          {o}
+        <button key={o} type="button" aria-pressed={o === value} data-on={o === value ? "" : undefined} onClick={() => onChange(o)}>
+          {format ? format(o) : o}
         </button>
       ))}
     </div>
   );
 }
 
+/** One part of Settings: what it is on the left, its controls on the right. */
+export function Setting({ title, about, first, children }: { title: string; about: string; first?: boolean; children: React.ReactNode }) {
+  return (
+    <section className="setting" style={first ? { marginTop: 32 } : undefined}>
+      <div>
+        <h2 className="sect">{title}</h2>
+        <p>{about}</p>
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+/** A native select with the app's own chevron. */
+export function Select({ children, ...props }: React.ComponentProps<"select">) {
+  return (
+    <span className="select">
+      <select className="input" {...props}>{children}</select>
+      <Icon name="down" />
+    </span>
+  );
+}
+
 export function ErrorText({ error }: { error: string | null }) {
   return error ? <div className="error" role="alert">{error}</div> : null;
+}
+
+type ConfirmProps = {
+  children: React.ReactNode;
+  className?: string;
+  disabled?: boolean;
+  label?: string;
+  title: string;
+  body: string;
+  /** What the confirming button says, e.g. "Delete portfolio". */
+  action: string;
+  onConfirm: () => void;
+};
+
+/** A button that asks before it does something that can't be undone. */
+export function ConfirmButton({ children, className = "btn btn-quiet", disabled, label, title, body, action, onConfirm }: ConfirmProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const ask = () => {
+    if (typeof dialog.current?.showModal === "function") dialog.current.showModal();
+    else if (window.confirm(`${title}\n\n${body}`)) onConfirm(); // browsers on old wall displays have no <dialog>
+  };
+  return (
+    <>
+      <button type="button" className={className} disabled={disabled} aria-label={label} title={label} onClick={ask}>{children}</button>
+      {/* A click on the backdrop lands on the dialog itself; inside it lands on the content. */}
+      <dialog ref={dialog} className="dialog" aria-label={title} style={{ whiteSpace: "normal", textAlign: "left" }} onClick={(e) => e.target === e.currentTarget && isOutside(e) && dialog.current?.close()}>
+        <h2 className="sect">{title}</h2>
+        <p>{body}</p>
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={() => { dialog.current?.close(); onConfirm(); }}>{action}</button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function isOutside(e: React.MouseEvent<HTMLElement>): boolean {
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 }

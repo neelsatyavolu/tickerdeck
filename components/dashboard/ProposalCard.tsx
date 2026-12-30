@@ -64,7 +64,7 @@ export function ProposalCard({ proposal, defaultDashboardId }: { proposal: Propo
   const summary =
     proposal.kind === "replace"
       ? diff
-        ? [diff.added && `+${diff.added} added`, diff.removed && `−${diff.removed} removed`, diff.changed && `${diff.changed} changed`, diff.moved && "reordered"].filter(Boolean).join(" · ") || "no changes"
+        ? [diff.added && `+${diff.added} added`, diff.removed && `−${diff.removed} removed`, diff.changed && `${diff.changed} changed`, diff.moved && "reordered"].filter(Boolean).join(", ") || "no changes"
         : `${count} panels`
       : `${count} new panel${count === 1 ? "" : "s"}`;
 
@@ -75,34 +75,34 @@ export function ProposalCard({ proposal, defaultDashboardId }: { proposal: Propo
       : `Add to ${target.name}`;
 
   return (
-    <div className="panel-proposal">
-      <div className="spread" style={{ alignItems: "center" }}>
-        <span className="label" style={{ color: "var(--fg)" }}>{proposal.kind === "replace" ? "Layout edit" : "Proposed panels"}</span>
-        <span className="faint mono" style={{ fontSize: 11 }}>{summary}</span>
+    <div className="panel-proposal card">
+      <div className="spread">
+        <span className="card-title">{proposal.kind === "replace" ? "Layout edit" : "Proposed panels"}</span>
+        <span className="cap">{summary}</span>
       </div>
-      <ul style={{ margin: 0, paddingLeft: 20 }} className="mono">
+      <ul>
         {proposal.panels.slice(0, 12).map((p) => (
-          <li key={p.id} style={{ fontSize: 12 }}>
-            {p.title ?? PANEL_META[p.type].label}
-            <span className="faint"> · {PANEL_META[p.type].label}{p.symbols.length ? ` · ${p.symbols.slice(0, 6).join(", ")}${p.symbols.length > 6 ? "…" : ""}` : ""}</span>
+          <li key={p.id}>
+            <span className="name">{p.title ?? PANEL_META[p.type].label}</span>{" "}
+            <span className="cap">{PANEL_META[p.type].label}{p.symbols.length ? `, ${p.symbols.slice(0, 6).join(", ")}${p.symbols.length > 6 ? " and more" : ""}` : ""}</span>
           </li>
         ))}
       </ul>
-      {proposal.rejected.length > 0 && <div className="notice">Skipped: {proposal.rejected.join("; ")}</div>}
+      {proposal.rejected.length > 0 && <p className="cap">Skipped: {proposal.rejected.join("; ")}</p>}
 
       {applied ? (
-        <div className="row" role="status" style={{ gap: 10 }}>
-          <span className="notice">Done.</span>
-          {applied.id !== defaultDashboardId && <Link href={`/d/${applied.id}`} className="btn-text" style={{ textDecoration: "underline" }}>Open dashboard</Link>}
-          {applied.undo && <button className="btn-text" onClick={undo} disabled={busy}>Undo</button>}
+        <div className="row" role="status">
+          <span className="status"><span className="dot ok" />Done.</span>
+          {applied.id !== defaultDashboardId && <Link href={`/d/${applied.id}`} className="link">Open dashboard</Link>}
+          {applied.undo && <button className="btn btn-quiet" onClick={undo} disabled={busy}>Undo</button>}
         </div>
       ) : count > 0 ? (
-        <div className="row" style={{ gap: 10 }}>
-          <button className="btn btn-primary" style={{ padding: "8px 12px" }} onClick={apply} disabled={busy}>
+        <div className="row">
+          <button className="btn btn-primary" onClick={apply} disabled={busy}>
             {busy ? "Applying" : actionLabel}
           </button>
           {dashboards.length > 0 && !picking && (
-            <button className="btn-text" onClick={() => setPicking(true)}>{target ? "change" : "or pick one"}</button>
+            <button className="btn btn-quiet" onClick={() => setPicking(true)}>{target ? "Change" : "Pick a dashboard"}</button>
           )}
           {picking && <DashboardPicker value={targetId} onChange={(id) => { setChosen(id); setPicking(false); }} />}
         </div>

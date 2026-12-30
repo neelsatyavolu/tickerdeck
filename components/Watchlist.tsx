@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "./Icon";
 import { createSerialQueue } from "@/lib/client/serial";
 import * as client from "@/lib/client/watchlist";
 import type { WatchItem, WatchList } from "@/lib/client/watchlist";
@@ -169,6 +170,7 @@ export function WatchButton({ symbol, name }: { symbol: string; name?: string | 
   const [newName, setNewName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const watched = isWatched(symbol);
   const custom = lists.filter((l) => !l.is_primary);
   const inCustom = custom.filter((l) => l.items.some((i) => i.symbol === symbol)).length;
@@ -178,8 +180,17 @@ export function WatchButton({ symbol, name }: { symbol: string; name?: string | 
     const close = (e: MouseEvent) => {
       if (menu.current && !menu.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const run = async (job: () => Promise<unknown>) => {
@@ -195,51 +206,43 @@ export function WatchButton({ symbol, name }: { symbol: string; name?: string | 
   };
 
   return (
-    <div className="watch-split" ref={menu}>
-      <button className="btn btn-ghost" onClick={() => run(() => (watched ? remove(symbol) : add(symbol, name)))} disabled={busy || loading} aria-pressed={watched}>
-        {watched ? (
-          <>
-            <span className="dot live" aria-hidden="true" /> Watching
-          </>
-        ) : (
-          "Watch"
-        )}
-      </button>
-      <button className="btn btn-ghost watch-more" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="Add to another watchlist" disabled={loading}>
-        {inCustom > 0 ? `+${inCustom}` : ""} ▾
-      </button>
-      {open && (
-        <div className="watch-menu" role="menu">
-          <div className="label" style={{ marginBottom: 4 }}>Lists</div>
-          {lists.map((l) => {
-            const on = l.items.some((i) => i.symbol === symbol);
-            return (
-              <label key={l.id} className="watch-menu-item" role="menuitemcheckbox" aria-checked={on}>
-                <input type="checkbox" checked={on} disabled={busy} onChange={() => run(() => (on ? remove(symbol, l.id) : add(symbol, name, l.id)))} />
-                <span>{l.name}</span>
-                {l.is_primary && <span className="faint mono" style={{ fontSize: 11 }}>primary</span>}
-              </label>
-            );
-          })}
-          <form
-            className="row"
-            style={{ gap: 6, marginTop: 8 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = newName.trim();
-              if (!n) return;
-              run(async () => {
-                const id = await createList(n);
-                await add(symbol, name, id);
-                setNewName("");
-              });
-            }}
-          >
-            <input className="input" style={{ padding: "4px 8px", fontSize: 13, flex: 1 }} placeholder="New list…" value={newName} maxLength={60} onChange={(e) => setNewName(e.target.value)} aria-label="New list name" />
-            <button className="btn-text" disabled={!newName.trim() || busy}>Create</button>
-          </form>
-        </div>
-      )}
+    <div className="menu-anchor" ref={menu}>
+      <span className="split">
+        <button className="btn btn-secondary" onClick={() => run(() => (watched ? remove(symbol) : add(symbol, name)))} disabled={loading} aria-pressed={watched}>
+          {watched ? <><Icon name="check" />Watching</> : "Watch"}
+        </button>
+        <button ref={toggle} className="btn btn-secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="Add to another watchlist" title="Add to another watchlist" disabled={loading}>
+          {inCustom > 0 && <span className="num">+{inCustom}</span>}<Icon name="down" />
+        </button>
+      </span>
+      <div className="menu" role="menu" aria-label="Watchlists" data-open={open} inert={!open}>
+        {lists.map((l) => {
+          const on = l.items.some((i) => i.symbol === symbol);
+          return (
+            <label key={l.id} className="menu-item" role="menuitemcheckbox" aria-checked={on}>
+              <input type="checkbox" checked={on} disabled={busy} onChange={() => run(() => (on ? remove(symbol, l.id) : add(symbol, name, l.id)))} />
+              <span>{l.name}</span>
+              {l.is_primary && <span className="cap">Main list</span>}
+            </label>
+          );
+        })}
+        <form
+          className="menu-foot"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = newName.trim();
+            if (!n) return;
+            run(async () => {
+              const id = await createList(n);
+              await add(symbol, name, id);
+              setNewName("");
+            });
+          }}
+        >
+          <input className="input" placeholder="New list" value={newName} maxLength={60} onChange={(e) => setNewName(e.target.value)} aria-label="New list name" />
+          <button className="btn btn-secondary" disabled={!newName.trim() || busy}>Create</button>
+        </form>
+      </div>
       {error && <span className="error">{error}</span>}
     </div>
   );
