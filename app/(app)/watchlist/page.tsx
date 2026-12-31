@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { Sparkline } from "@/components/charts/Sparkline";
+import { Dissolve } from "@/components/Dissolve";
 import { useLivePrices } from "@/components/LivePrices";
 import { PageGate } from "@/components/PageGate";
 import { SymbolSearch } from "@/components/SymbolSearch";
@@ -258,11 +259,11 @@ function WatchlistView() {
           <p style={{ marginBottom: 0 }}>Follow stocks, ETFs and funds without holding them. Add one with the box above, or press Watch on any stock page.</p>
         </div>
       ) : view === "Fundamentals" ? (
-        <div className="mt-16 switched" key="fundamentals">
+        <Dissolve className="mt-16" key="fundamentals">
           <FundamentalsTable symbols={items.map((i) => i.symbol)} />
-        </div>
+        </Dissolve>
       ) : (
-        <div className="table-wrap mt-16 switched" key="performance">
+        <Dissolve className="table-wrap mt-16" key="performance">
           <table className="data reflow watch">
             <thead>
               <tr>
@@ -339,7 +340,7 @@ function WatchlistView() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Dissolve>
       )}
       {items.length > 0 && view === "Performance" && (
         <div className="spread mt-16">

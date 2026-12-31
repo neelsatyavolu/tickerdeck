@@ -80,6 +80,7 @@ eases), `Roll` (figures), `useMorph` (chart lines).
 - One spring, 420ms, for anything that travels or changes size. Closing takes
   220ms, color 150ms.
 - Page change: the old page leaves in 100ms, then the new one arrives from its own side. The top bar stays still.
+- Tabs and lists that replace each other (`Dissolve`): the old content fades in 160ms, the new one eases in over 340ms, and nothing moves.
 - A chart line moves to its new values. It is never redrawn.
 - If a switch changes a block's height, wrap the block in `Steady` so the page below slides.
 - Everything can be interrupted, and Reduce Motion shows the final state at once.

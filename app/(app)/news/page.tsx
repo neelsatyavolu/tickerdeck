@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Dissolve } from "@/components/Dissolve";
 import { PageGate } from "@/components/PageGate";
 import { usePortfolios } from "@/components/Portfolios";
 import { ErrorText, Seg, Select } from "@/components/ui";
@@ -199,8 +200,8 @@ export default function NewsPage() {
       {current?.error && <ErrorText error={current.error} />}
       {!current && <div className="block-loading mt-32" style={{ height: 320 }} role="status" aria-label="Loading stories" />}
 
-      {/* Keyed by what is chosen, so a switch brings the new stories in instead of swapping them under the pointer. */}
-      <div key={scope?.id ?? tab} className="switched">
+      {/* Keyed by what is chosen, so a switch dissolves into the new stories instead of swapping them under the pointer. */}
+      <Dissolve key={scope?.id ?? tab}>
         {scope && scoped && (
           <div className="mt-32">
             {scope.symbols.length > NEWS_MAX_SYMBOLS && (
@@ -229,7 +230,7 @@ export default function NewsPage() {
             <Grid items={tab === "For you" ? forYou : tab === "Markets" ? top : deals} mine={mine} />
           </div>
         )}
-      </div>
+      </Dissolve>
     </PageGate>
   );
 }
